@@ -27,6 +27,13 @@ final class AppDataStore {
 
     /// Sidebar entry to show next, set from places outside the sidebar (e.g. a tag in the search results).
     var pendingSidebarSelection: SidebarSelection?
+    /// Text to put into the sidebar search field, e.g. `#Swift` after clicking a tag chip.
+    var pendingSearch: String?
+
+    /// Searches for everything carrying `tag` (same as typing `#name`).
+    func search(for tag: TagModel) {
+        pendingSearch = "#" + tag.name
+    }
 
     /// Project (RepositoryWrapper id) shown in the detail column instead of the library, and its tab.
     private(set) var openedProjectID: Int64?

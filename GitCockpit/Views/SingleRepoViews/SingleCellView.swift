@@ -80,7 +80,7 @@ struct TagStrip: View {
     var body: some View {
         HStack(spacing: 4) {
             ForEach(tags.prefix(limit)) { tag in
-                SingleTagView(tag: tag, size: .small)
+                TagSearchButton(tag: tag, size: .small)
             }
             if tags.count > limit {
                 Text("+\(tags.count - limit)")

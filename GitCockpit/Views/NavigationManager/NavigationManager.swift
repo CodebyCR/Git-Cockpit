@@ -40,11 +40,19 @@ struct NavigationManagerView: View {
             }
         }
         .searchable(text: $searchText, placement: .sidebar, prompt: "Search or #tag")
+        .searchSuggestions { tagSuggestions }
         // Opening a project from the search results shows it; picking a sidebar entry leaves it.
         .onChange(of: dataStore.openedProjectID) { _, id in
             if id != nil { searchText = "" }
         }
         .onChange(of: selection) { dataStore.closeProject() }
+        // A tag chip somewhere in the app searches for that tag.
+        .onChange(of: dataStore.pendingSearch) { _, request in
+            guard let request else { return }
+            dataStore.closeProject()
+            searchText = request
+            dataStore.pendingSearch = nil
+        }
         // A tag picked in the search results opens its library page.
         .onChange(of: dataStore.pendingSidebarSelection) { _, request in
             guard let request else { return }
@@ -58,6 +66,27 @@ struct NavigationManagerView: View {
             if let error = dataStore.errorMessage {
                 ErrorToast(message: error) { dataStore.errorMessage = nil }
                     .padding()
+            }
+        }
+    }
+
+    // MARK: Search suggestions
+
+    /// Tags as one-click suggestions under the search field: all of them while the field is empty,
+    /// the matching ones while typing `#…`.
+    @ViewBuilder
+    private var tagSuggestions: some View {
+        let text = searchText.trimmingCharacters(in: .whitespaces)
+        if text.isEmpty || text.hasPrefix("#") {
+            let term = text.dropFirst().lowercased()
+            let tags = dataStore.tags.filter { term.isEmpty || $0.name.lowercased().hasPrefix(term) }
+            ForEach(tags) { tag in
+                Label {
+                    Text(tag.name)
+                } icon: {
+                    Image(systemName: "circle.fill").foregroundStyle(tag.color.color)
+                }
+                .searchCompletion("#" + tag.name)
             }
         }
     }

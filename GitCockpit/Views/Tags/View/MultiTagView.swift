@@ -11,7 +11,7 @@ struct MultiTagView: View {
     var body: some View {
         HStack(spacing: 6) {
             ForEach(tags) { tag in
-                SingleTagView(tag: tag)
+                TagSearchButton(tag: tag)
             }
 
             Button {
