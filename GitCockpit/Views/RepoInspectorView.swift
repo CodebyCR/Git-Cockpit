@@ -94,22 +94,45 @@ private struct RepositoryDetails: View {
             }
             .buttonStyle(.pillProminent)
 
-            HStack(spacing: 8) {
-                Button { repository.showLocal() } label: {
-                    Label("Finder", systemImage: "folder").frame(maxWidth: .infinity)
-                }
-                Button { repository.openInTerminal() } label: {
-                    Label("Terminal", systemImage: "terminal").frame(maxWidth: .infinity)
-                }
-                if let url = repository.remoteWebURL {
-                    Link(destination: url) {
-                        Label("Remote", systemImage: "safari").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.pill)
+            // Full labels when they fit on one line, otherwise icons only (never truncated or wrapped).
+            ViewThatFits(in: .horizontal) {
+                secondaryActions(showTitles: true)
+                secondaryActions(showTitles: false)
+            }
+        }
+    }
+
+    private func secondaryActions(showTitles: Bool) -> some View {
+        HStack(spacing: 8) {
+            secondaryButton("Finder", systemImage: "folder", showTitle: showTitles) { repository.showLocal() }
+            secondaryButton("Terminal", systemImage: "terminal", showTitle: showTitles) { repository.openInTerminal() }
+            if let url = repository.remoteWebURL {
+                secondaryButton("Remote", systemImage: "safari", showTitle: showTitles) { NSWorkspace.shared.open(url) }
+            }
+        }
+    }
+
+    private func secondaryButton(
+        _ title: LocalizedStringKey,
+        systemImage: String,
+        showTitle: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Group {
+                if showTitle {
+                    Label(title, systemImage: systemImage)
+                        .lineLimit(1)
+                        .fixedSize()
+                } else {
+                    Image(systemName: systemImage)
                 }
             }
-            .buttonStyle(.pill)
+            .frame(maxWidth: .infinity)
         }
+        .buttonStyle(.pill)
+        .help(Text(title))
+        .accessibilityLabel(Text(title))
     }
 
     private var details: some View {

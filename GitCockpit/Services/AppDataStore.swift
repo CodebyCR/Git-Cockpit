@@ -352,7 +352,7 @@ enum ProjectTab: String, CaseIterable, Identifiable {
 
     var systemImage: String {
         switch self {
-        case .board: "square.split.3x1"
+        case .board: "rectangle.split.3x1"
         case .notes: "note.text"
         case .insights: "chart.bar.xaxis"
         }

@@ -338,6 +338,27 @@ struct RepositoryLibraryView: View {
             .disabled(selectedRepository == nil)
             .help(showInspector ? "Hide inspector" : "Show inspector")
         }
+
+        // Next to the inspector toggle: open the selected repository right away.
+        if let repository = selectedRepository {
+            ToolbarItemGroup {
+                Button {
+                    dataStore.openProject(for: repository, tab: .board)
+                } label: {
+                    Label("Board", systemImage: ProjectTab.board.systemImage)
+                }
+                .labelStyle(.titleAndIcon)
+                .help("Open the board of \(repository.displayName)")
+
+                Button {
+                    dataStore.openProject(for: repository, tab: .insights)
+                } label: {
+                    Label("Insights", systemImage: ProjectTab.insights.systemImage)
+                }
+                .labelStyle(.titleAndIcon)
+                .help("Show insights for \(repository.displayName)")
+            }
+        }
     }
 
     private func openBoard(for repository: RepositoryModel) {
