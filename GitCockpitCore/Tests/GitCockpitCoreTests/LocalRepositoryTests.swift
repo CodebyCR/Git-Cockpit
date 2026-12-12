@@ -1,0 +1,119 @@
+import Foundation
+import Testing
+@testable import GitCockpitCore
+
+@Suite("Local repositories")
+struct LocalRepositoryTests {
+    let store: CockpitStore
+    let root: URL
+
+    init() throws {
+        store = try CockpitStore.inMemory()
+        let folder = FileManager.default.temporaryDirectory.appending(path: "gitcockpit-tests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        root = URL(fileURLWithPath: CockpitStore.canonicalPath(folder.path))
+    }
+
+    /// Creates a fake clone (just `.git/config`) with the given origin.
+    @discardableResult
+    private func makeRepository(_ relativePath: String, origin: String?) throws -> String {
+        let url = root.appending(path: relativePath)
+        try FileManager.default.createDirectory(at: url.appending(path: ".git"), withIntermediateDirectories: true)
+        var config = "[core]\n\tbare = false\n"
+        if let origin { config += "[remote \"origin\"]\n\turl = \(origin)\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n" }
+        try config.write(to: url.appending(path: ".git/config"), atomically: true, encoding: .utf8)
+        return url.path
+    }
+
+    @Test(arguments: [
+        ("https://github.com/Owner/Repo.git", "github.com/owner/repo"),
+        ("git@github.com:owner/repo.git", "github.com/owner/repo"),
+        ("ssh://git@github.com:22/owner/repo", "github.com/owner/repo"),
+        ("https://user:token@gitlab.com/group/sub/repo/", "gitlab.com/group/sub/repo")
+    ])
+    func normalizesRemotes(remote: String, expected: String) {
+        #expect(GitRemote.normalizedKey(remote) == expected)
+    }
+
+    @Test func parsesGitHubNamesAndCloneURLs() {
+        #expect(GitRemote.gitHubFullName("git@github.com:CodebyCR/Git-Cockpit.git") == "codebycr/git-cockpit")
+        #expect(GitRemote.gitHubFullName("https://gitlab.com/a/b") == nil)
+        #expect(GitRemote.cloneURL(for: "owner/repo") == "https://github.com/owner/repo.git")
+        #expect(GitRemote.cloneURL(for: "git@github.com:owner/repo.git") == "git@github.com:owner/repo.git")
+    }
+
+    @Test func scannerSkipsDependencyCheckouts() throws {
+        try makeRepository("App", origin: "https://github.com/me/app.git")
+        try makeRepository("App-abcdefghijklmnopqrstuvwxyzab/SourcePackages/checkouts/swift-nio", origin: nil)
+        try makeRepository("web/node_modules/left-pad", origin: nil)
+        try makeRepository("Nested/Tool", origin: nil)
+
+        let names = RepositoryScanner.repositoryRoots(below: root).map { URL(fileURLWithPath: $0).lastPathComponent }
+        #expect(names.sorted() == ["App", "Tool"])
+    }
+
+    @Test func addingAFolderRegistersEveryRepository() throws {
+        try makeRepository("one", origin: "git@github.com:me/one.git")
+        try makeRepository("two", origin: nil)
+
+        let result = try store.addLocalRepositories(at: root.path)
+        #expect(result.addedSearchPath == root.path)
+        #expect(result.repositories.map(\.name).sorted() == ["one", "two"])
+        #expect(result.repositories.first { $0.name == "one" }?.githubFullName == "me/one")
+
+        // A repository inside an existing location does not become a location of its own.
+        let again = try store.addLocalRepositories(at: root.appending(path: "one").path)
+        #expect(again.addedSearchPath == nil)
+        #expect(try store.searchPaths().count == 1)
+    }
+
+    @Test func addingSomethingWithoutRepositoriesFails() throws {
+        #expect(throws: CockpitError.self) { try store.addLocalRepositories(at: root.path) }
+        #expect(throws: CockpitError.self) { try store.addLocalRepositories(at: root.appending(path: "missing").path) }
+    }
+
+    @Test func findsClonesOfTheSameUpstream() throws {
+        let first = try makeRepository("a/app", origin: "https://github.com/me/app.git")
+        let second = try makeRepository("b/app", origin: "git@github.com:me/app.git")
+        let gitlabA = try makeRepository("c/lib", origin: "https://gitlab.com/team/lib.git")
+        let gitlabB = try makeRepository("d/lib", origin: "git@gitlab.com:team/lib.git")
+        try makeRepository("e/solo", origin: "https://github.com/me/solo.git")
+        _ = try store.addLocalRepositories(at: root.path)
+
+        let groups = try store.duplicateGroups()
+        #expect(groups.map(\.upstream) == ["gitlab.com/team/lib", "me/app"])
+        #expect(groups[1].projects.compactMap(\.localPath) == [first, second])
+        #expect(groups[0].projects.compactMap(\.localPath) == [gitlabA, gitlabB])
+
+        let reports = try DuplicateReport.make(store: store, includeGitState: false)
+        #expect(reports.count == 2)
+        #expect(reports.allSatisfy { $0.diverged == nil && $0.clones.count == 2 })
+    }
+
+    @Test func searchCoversProjectsCardsAndNotes() throws {
+        let project = try store.upsertRepository(name: "Coffee-Kit", localPath: "/c", githubFullName: "me/coffee-kit")
+        let other = try store.upsertRepository(name: "Other", localPath: "/o", githubFullName: nil)
+        try store.addCard(repositoryID: other.id, title: "Brew more coffee")
+        try store.addCard(repositoryID: other.id, title: "Unrelated", body: "100% done")
+        try store.setNotes("Ideas: COFFEE grinder", forRepository: other.id)
+
+        let results = try store.search("coffee")
+        #expect(results.projects.map(\.id) == [project.id])
+        #expect(results.cards.map(\.title) == ["Brew more coffee"])
+        #expect(results.notes.map(\.id) == [other.id])
+        // LIKE wildcards in the query are matched literally.
+        #expect(try store.search("100%").cards.map(\.title) == ["Unrelated"])
+        #expect(try store.search("   ").isEmpty)
+    }
+
+    @Test func nestedTransactionsRollBackIndependently() throws {
+        try store.database.transaction {
+            try store.addSearchPath("/kept")
+            _ = try? store.database.transaction {
+                try store.addSearchPath("/discarded")
+                throw CockpitError.invalidInput("rollback")
+            }
+        }
+        #expect(try store.searchPaths().map(\.path) == ["/kept"])
+    }
+}

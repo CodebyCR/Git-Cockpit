@@ -1,0 +1,123 @@
+//
+//  IssueSyncService.swift
+//  GitCockpitCore
+//
+//  Turns kanban cards into GitHub issues and keeps their open/closed state in sync:
+//  - moving a card into "Done" closes its issue, moving it out reopens it
+//  - an issue closed (or reopened) on GitHub moves the card on the next sync
+//
+
+import Foundation
+
+public struct IssueSyncService: Sendable {
+    public let store: CockpitStore
+    private let client: GitHubAPIClient
+    private let tokenProvider: @Sendable () -> String?
+
+    public init(
+        store: CockpitStore,
+        client: GitHubAPIClient = GitHubAPIClient(),
+        tokenProvider: @escaping @Sendable () -> String? = { GitHubTokenProvider.current() }
+    ) {
+        self.store = store
+        self.client = client
+        self.tokenProvider = tokenProvider
+    }
+
+    /// Creates a GitHub issue from a card and links them.
+    @discardableResult
+    public func createIssue(fromCard cardID: Int64, labels: [String] = []) async throws -> Card {
+        let card = try store.card(id: cardID)
+        if card.hasIssue { return card }
+
+        let fullName = try gitHubRepository(for: card)
+        let token = try requireToken()
+
+        let issue = try await client.createIssue(
+            token: token, repository: fullName,
+            title: card.title, body: card.body, labels: labels
+        )
+        var linked = try store.linkIssue(cardID: cardID, number: issue.number, url: issue.htmlURL, state: issue.state)
+
+        // A card that already sits in "Done" gets a closed issue.
+        if linked.status == .done {
+            let closed = try await client.setIssueState(token: token, repository: fullName, number: issue.number, state: .closed)
+            try store.setIssueState(cardID: cardID, state: closed.state)
+            linked = try store.card(id: cardID)
+        }
+        return linked
+    }
+
+    /// Moves a card and closes/reopens its issue when it enters or leaves "Done".
+    /// The move is always saved; a GitHub failure is reported as `CockpitError.issueSyncFailed`.
+    @discardableResult
+    public func moveCard(_ cardID: Int64, to status: CardStatus, index: Int? = nil) async throws -> Card {
+        let before = try store.card(id: cardID)
+        let after = try store.moveCard(id: cardID, to: status, index: index)
+
+        guard let number = after.issueNumber, (before.status == .done) != (after.status == .done) else {
+            return after
+        }
+
+        let desired: IssueState = after.status == .done ? .closed : .open
+        guard after.issueState != desired else { return after }
+
+        do {
+            let fullName = try gitHubRepository(for: after)
+            let issue = try await client.setIssueState(
+                token: try requireToken(), repository: fullName, number: number, state: desired
+            )
+            try store.setIssueState(cardID: cardID, state: issue.state)
+            return try store.card(id: cardID)
+        } catch {
+            throw CockpitError.issueSyncFailed(error.localizedDescription)
+        }
+    }
+
+    /// Pulls the state of all linked issues (optionally of one project) and moves cards accordingly.
+    /// - Returns: The cards that changed.
+    @discardableResult
+    public func syncIssueStates(repositoryID: Int64? = nil) async throws -> [Card] {
+        let token = try requireToken()
+        var changed: [Card] = []
+
+        for card in try store.cardsWithIssues(repositoryID: repositoryID) {
+            guard let number = card.issueNumber,
+                  let fullName = try store.repository(id: card.repositoryID)?.githubFullName
+            else { continue }
+
+            let issue = try await client.issue(token: token, repository: fullName, number: number)
+            guard issue.state != card.issueState || (issue.state == .closed) != (card.status == .done) else {
+                continue
+            }
+
+            try store.setIssueState(cardID: card.id, state: issue.state)
+            switch (issue.state, card.status) {
+            case (.closed, let status) where status != .done:
+                changed.append(try store.moveCard(id: card.id, to: .done))
+            case (.open, .done):
+                changed.append(try store.moveCard(id: card.id, to: .todo))
+            default:
+                changed.append(try store.card(id: card.id))
+            }
+        }
+        return changed
+    }
+
+    // MARK: Private
+
+    private func requireToken() throws -> String {
+        guard let token = tokenProvider(), !token.isEmpty else { throw CockpitError.missingToken }
+        return token
+    }
+
+    private func gitHubRepository(for card: Card) throws -> String {
+        guard let repository = try store.repository(id: card.repositoryID) else {
+            throw CockpitError.notFound("project #\(card.repositoryID)")
+        }
+        guard let fullName = repository.githubFullName else {
+            throw CockpitError.missingGitHubRepository(repository.name)
+        }
+        return fullName
+    }
+}
