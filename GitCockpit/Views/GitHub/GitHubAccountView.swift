@@ -28,6 +28,7 @@ struct GitHubAccountView: View {
                 GitHubRepositoriesView(user: user)
             }
         }
+        .contentWell()
         .navigationTitle(SidebarRegister.gitHub.displayedName)
     }
 }

@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		A1957FA323304FFA9E89FEAA /* GlobalSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62745AD8A98D41BDADC4DA7B /* GlobalSearchView.swift */; };
+		F1A2B3C4D5E6F70812345678 /* CockpitTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1F2A3B4C5D6E7F801234567 /* CockpitTheme.swift */; };
 		9FC5D081EECE4A3BB1CCEEF9 /* RepositoryGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71B6A098D93F469CB4DE7DA7 /* RepositoryGroup.swift */; };
 		0244BCDF3EFFE2F0336D9D92 /* GitHubRepositoriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABB227A72BF58F2D516AEF08 /* GitHubRepositoriesView.swift */; };
 		026E5E629E19965AB4F4CF34 /* ProjectNotesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0D57A73700998B0061F77C8 /* ProjectNotesView.swift */; };
@@ -99,6 +100,7 @@
 
 /* Begin PBXFileReference section */
 		62745AD8A98D41BDADC4DA7B /* GlobalSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalSearchView.swift; sourceTree = "<group>"; };
+		E1F2A3B4C5D6E7F801234567 /* CockpitTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CockpitTheme.swift; path = Theme/CockpitTheme.swift; sourceTree = "<group>"; };
 		71B6A098D93F469CB4DE7DA7 /* RepositoryGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepositoryGroup.swift; sourceTree = "<group>"; };
 		028A9BF39AA749BA8419F814 /* ProjectBoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectBoardView.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B5C /* ProjectInsightsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectInsightsView.swift; sourceTree = "<group>"; };
@@ -460,6 +462,7 @@
 				8E18AEED2B77A27B0070C3ED /* RepoInspectorView.swift */,
 				8E2B15032BE6AE65004FC9E6 /* MultiRepositoryView.swift */,
 				62745AD8A98D41BDADC4DA7B /* GlobalSearchView.swift */,
+				E1F2A3B4C5D6E7F801234567 /* CockpitTheme.swift */,
 				8E2B15052BE6AF46004FC9E6 /* SidebarRegister.swift */,
 			);
 			path = Views;
@@ -733,6 +736,7 @@
 				8E60E39F2C1B6FC0004B5567 /* FilePathExtension.swift in Sources */,
 				8E2B15042BE6AE65004FC9E6 /* MultiRepositoryView.swift in Sources */,
 				A1957FA323304FFA9E89FEAA /* GlobalSearchView.swift in Sources */,
+				F1A2B3C4D5E6F70812345678 /* CockpitTheme.swift in Sources */,
 				8EAD4F752B0697AF00B18E2B /* EmptyListView.swift in Sources */,
 				8E2AFC382A24EBEB00D12539 /* MainRectangleView.swift in Sources */,
 				8E2B14FE2BE6AD55004FC9E6 /* MultiTagView.swift in Sources */,

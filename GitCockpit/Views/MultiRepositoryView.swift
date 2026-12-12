@@ -38,7 +38,6 @@ struct RepositoryLibraryView: View {
     @Environment(AppDataStore.self)
     private var dataStore
 
-
     @AppStorage("library.layout") private var layout: LibraryLayout = .grid
     @AppStorage("library.sort") private var sort: LibrarySort = .name
     @AppStorage("library.inspector") private var showInspector = true
@@ -113,10 +112,14 @@ struct RepositoryLibraryView: View {
 
     var body: some View {
         let groups = groups
-        content(groups)
-            .navigationTitle(title)
-            .navigationSubtitle(subtitle(groups))
-            .toolbar { toolbar }
+        VStack(spacing: 0) {
+            PageHeader(title: title, subtitle: subtitle(groups))
+            content(groups)
+        }
+        .contentWell()
+        .navigationTitle(title)
+        .hiddenToolbarTitle()
+        .toolbar { toolbar }
             .inspector(isPresented: inspectorBinding) {
                 RepoInspectorView(
                     repository: selectedRepository,
@@ -187,11 +190,12 @@ struct RepositoryLibraryView: View {
     private func grid(_ groups: [RepositoryGroup]) -> some View {
         let sections = sections(of: groups)
         return ScrollView {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 14, pinnedViews: .sectionHeaders) {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
                 ForEach(sections) { section in
                     Section {
-                        ForEach(section.groups) { group in
+                        ForEach(Array(section.groups.enumerated()), id: \.element.id) { index, group in
                             card(for: group)
+                                .appearEffect(delay: min(Double(index) * 0.02, 0.3))
                         }
                     } header: {
                         if let title = section.title {
@@ -206,13 +210,13 @@ struct RepositoryLibraryView: View {
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 20)
-            .padding(.top, sections.first?.title == nil ? 20 : 0)
+            .padding(.top, 4)
         }
+        .scrollContentBackground(.hidden)
         .background {
-            // Clicking empty space clears the selection. Same fill as the pinned headers,
-            // so they don't show up as bands in dark mode.
-            Rectangle()
-                .fill(.background)
+            // Clicking empty space clears the selection.
+            Color.clear
+                .contentShape(Rectangle())
                 .onTapGesture { selection = nil }
         }
     }
@@ -291,6 +295,7 @@ struct RepositoryLibraryView: View {
                 openBoard(for: repository)
             }
         }
+        .scrollContentBackground(.hidden)
     }
 
     @ToolbarContentBuilder
@@ -389,10 +394,13 @@ private struct SectionHeader: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title)
-                .font(.title3.weight(.semibold))
+                .font(.system(.title3, design: .rounded).weight(.semibold))
             Text("\(count)")
-                .font(.callout.monospacedDigit())
+                .font(CockpitTheme.Fonts.captionMono)
                 .foregroundStyle(.secondary)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(Color.secondary.opacity(0.12), in: Capsule())
             if let subtitle {
                 Text(subtitle)
                     .font(.caption)
@@ -402,10 +410,9 @@ private struct SectionHeader: View {
             }
             Spacer()
         }
-        .padding(.top, 18)
-        .padding(.bottom, 6)
+        .padding(.top, 14)
+        .padding(.bottom, 2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background)
     }
 }
 

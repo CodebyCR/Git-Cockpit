@@ -23,10 +23,9 @@ struct InsightCard<Content: View>: View {
             }
             content
         }
-        .padding(16)
+        .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator.opacity(0.5)))
+        .glassSurface(radius: CockpitTheme.Metrics.panelRadius)
     }
 }
 
@@ -38,13 +37,12 @@ struct MetricTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title2.weight(.semibold).monospacedDigit())
+            Text(value).font(CockpitTheme.Fonts.metric.monospacedDigit())
             Text(detail).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
         }
-        .padding(12)
+        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.5)))
+        .glassSurface(radius: 14)
     }
 }
 

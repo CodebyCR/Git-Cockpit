@@ -30,6 +30,7 @@ struct ProjectDetailView: View {
         Group {
             if let wrapper {
                 VStack(spacing: 0) {
+                    PageHeader(title: wrapper.name, subtitle: subtitle(for: wrapper))
                     if let errorMessage {
                         errorBanner(errorMessage)
                     }
@@ -51,8 +52,9 @@ struct ProjectDetailView: View {
                         }
                     }
                 }
+                .contentWell()
                 .navigationTitle(wrapper.name)
-                .navigationSubtitle(subtitle(for: wrapper))
+                .hiddenToolbarTitle()
                 .toolbar { toolbar(wrapper) }
             } else {
                 ContentUnavailableView("Project not found", systemImage: "questionmark.folder")
@@ -287,7 +289,10 @@ private struct BoardColumnView: View {
             }
 
             TextField("Add card…", text: $newTitle)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.plain)
+                .padding(.horizontal, 12)
+                .frame(height: CockpitTheme.Metrics.controlHeight)
+                .background(Color.primary.opacity(0.06), in: Capsule())
                 .onSubmit {
                     let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !title.isEmpty else { return }
@@ -299,9 +304,14 @@ private struct BoardColumnView: View {
         .frame(width: width)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(isTargeted ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.08))
+            RoundedRectangle(cornerRadius: CockpitTheme.Metrics.cardRadius, style: .continuous)
+                .fill(isTargeted ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.035))
         )
+        .overlay(
+            RoundedRectangle(cornerRadius: CockpitTheme.Metrics.cardRadius, style: .continuous)
+                .strokeBorder(isTargeted ? Color.accentColor.opacity(0.6) : Color.primary.opacity(0.05))
+        )
+        .animation(CockpitTheme.Motion.fast, value: isTargeted)
         .dropDestination(for: String.self) { items, _ in
             guard let id = items.first.flatMap(Int64.init) else { return false }
             onDrop(id, nil)
@@ -334,16 +344,12 @@ private struct CardView: View {
                 IssueBadge(number: number, state: card.issueState, url: card.issueURL)
             }
         }
-        .padding(10)
-        .background(.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(Color.primary.opacity(isHovered ? 0.18 : 0.08))
-        )
-        .shadow(color: .black.opacity(isHovered ? 0.1 : 0.03), radius: isHovered ? 6 : 2, y: 1)
+        .padding(12)
+        .glassSurface(radius: 12, isHighlighted: isHovered)
+        .scaleEffect(isHovered ? 1.015 : 1)
         .contentShape(Rectangle())
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.12)) { isHovered = hovering }
+            withAnimation(CockpitTheme.Motion.fast) { isHovered = hovering }
         }
     }
 }

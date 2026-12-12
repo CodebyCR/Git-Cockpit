@@ -37,7 +37,6 @@ private struct RepositoryDetails: View {
     @Environment(AppDataStore.self)
     private var dataStore
 
-
     @State private var readMe: String?
     @State private var isReadMeLoaded = false
 
@@ -93,8 +92,7 @@ private struct RepositoryDetails: View {
                         .frame(maxWidth: .infinity)
                 }
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.pillProminent)
 
             HStack(spacing: 8) {
                 Button { repository.showLocal() } label: {
@@ -107,10 +105,10 @@ private struct RepositoryDetails: View {
                     Link(destination: url) {
                         Label("Remote", systemImage: "safari").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.pill)
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.pill)
         }
     }
 

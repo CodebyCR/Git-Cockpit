@@ -15,6 +15,7 @@ struct GitCockpitApp: App {
         WindowGroup {
             ContentView()
                 .frame(minWidth: 900, minHeight: 560)
+                .translucentWindow()
                 .environment(dataStore)
                 .environment(gitHub)
                 .onChange(of: themeMode, initial: true) {

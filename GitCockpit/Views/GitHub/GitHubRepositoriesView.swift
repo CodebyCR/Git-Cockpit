@@ -31,7 +31,6 @@ struct GitHubRepositoriesView: View {
 
     let user: GitHubUser
 
-
     @State private var searchText = ""
     @State private var filter: Filter = .all
 
@@ -69,6 +68,7 @@ struct GitHubRepositoriesView: View {
                     )
                 }
                 .listStyle(.inset)
+                .scrollContentBackground(.hidden)
                 .overlay {
                     if filteredRepositories.isEmpty {
                         if searchText.isEmpty {

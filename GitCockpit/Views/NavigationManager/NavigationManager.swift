@@ -108,6 +108,10 @@ struct NavigationManagerView: View {
             }
         }
         .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            SidebarBrand()
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             SidebarAccountView { selection = .gitHub }
         }
@@ -140,6 +144,28 @@ struct NavigationManagerView: View {
         default:
             break
         }
+    }
+}
+
+// MARK: - Brand
+
+/// App icon and name above the library, like the header of a modern chat or utility app.
+private struct SidebarBrand: View {
+    var body: some View {
+        HStack(spacing: 10) {
+            Image("git_cockpit_icon")
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 30, height: 30)
+                .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
+            Text("Git Cockpit")
+                .font(.system(size: 19, weight: .bold, design: .rounded))
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .padding(.bottom, 10)
+        .accessibilityElement(children: .combine)
     }
 }
 

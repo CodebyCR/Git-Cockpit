@@ -17,7 +17,6 @@ struct GlobalSearchView: View {
     @Environment(GitHubSession.self)
     private var gitHub
 
-
     @State private var selection: RepositoryModel.ID?
 
     // MARK: Results
@@ -55,9 +54,14 @@ struct GlobalSearchView: View {
         let remote = remoteMatches
         let total = groups.count + results.cards.count + results.notes.count + remote.count
 
-        Group {
+        VStack(spacing: 0) {
+            PageHeader(
+                title: String(localized: "Search"),
+                subtitle: total == 1 ? String(localized: "1 result") : String(localized: "\(total) results")
+            )
             if total == 0 {
                 ContentUnavailableView.search(text: trimmedQuery)
+                    .frame(maxHeight: .infinity)
             } else {
                 List(selection: $selection) {
                     Group {
@@ -117,6 +121,7 @@ struct GlobalSearchView: View {
                     .listRowSeparator(.hidden)
                 }
                 .listStyle(.inset)
+                .scrollContentBackground(.hidden)
                 .contextMenu(forSelectionType: RepositoryModel.ID.self) { _ in
                 } primaryAction: { ids in
                     if let id = ids.first, let repository = dataStore.repositories.first(where: { $0.id == id }),
@@ -126,8 +131,9 @@ struct GlobalSearchView: View {
                 }
             }
         }
+        .contentWell()
         .navigationTitle("Search")
-        .navigationSubtitle(total == 1 ? String(localized: "1 result") : String(localized: "\(total) results"))
+        .hiddenToolbarTitle()
         .inspector(isPresented: Binding(get: { selectedRepository != nil }, set: { if !$0 { selection = nil } })) {
             RepoInspectorView(
                 repository: selectedRepository,

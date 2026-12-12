@@ -58,7 +58,8 @@ struct RepositoryIcon: View {
 struct InfoChip: View {
     let text: String
     let systemImage: String
-    var tint: Color = .secondary
+    /// Primary at reduced opacity instead of `.secondary`: stays legible on translucent surfaces.
+    var tint: Color = .primary.opacity(0.7)
 
     var body: some View {
         Label(text, systemImage: systemImage)
@@ -67,7 +68,7 @@ struct InfoChip: View {
             .foregroundStyle(tint)
             .padding(.horizontal, 7)
             .padding(.vertical, 3)
-            .background(.quaternary.opacity(0.6), in: Capsule())
+            .background(Color.primary.opacity(0.07), in: Capsule())
     }
 }
 
@@ -117,7 +118,6 @@ struct RepositoryActions: View {
     @Environment(AppDataStore.self)
     private var dataStore
 
-
     var body: some View {
         Button("Open Board", systemImage: ProjectTab.board.systemImage) {
             dataStore.openProject(for: repository, tab: .board)
@@ -163,7 +163,7 @@ struct SingleRepositoryView: View {
 
     @State private var isHovered = false
 
-    private let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+    private let shape = RoundedRectangle(cornerRadius: CockpitTheme.Metrics.cardRadius, style: .continuous)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -173,36 +173,27 @@ struct SingleRepositoryView: View {
                 TagStrip(tags: tags)
             }
         }
-        .padding(12)
+        .padding(14)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(background, in: shape)
-        .overlay {
-            shape.strokeBorder(
-                isSelected ? Color.accentColor : Color.primary.opacity(isHovered ? 0.14 : 0.06),
-                lineWidth: isSelected ? 2 : 1
-            )
-        }
-        .shadow(color: .black.opacity(isHovered ? 0.10 : 0.03), radius: isHovered ? 8 : 2, y: isHovered ? 3 : 1)
+        .glassSurface(isHighlighted: isHovered, isSelected: isSelected)
+        .scaleEffect(isHovered ? 1.012 : 1)
+        .offset(y: isHovered ? -1 : 0)
         .contentShape(shape)
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.12)) { isHovered = hovering }
+            withAnimation(CockpitTheme.Motion.fast) { isHovered = hovering }
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
     }
 
-    private var background: some ShapeStyle {
-        isSelected ? AnyShapeStyle(Color.accentColor.opacity(0.08)) : AnyShapeStyle(.background.secondary)
-    }
-
     private var header: some View {
         HStack(spacing: 10) {
-            RepositoryIcon(name: repository.displayName, size: 34)
+            RepositoryIcon(name: repository.displayName, size: 38)
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     Text(repository.displayName)
-                        .font(.headline)
+                        .font(.system(.headline, design: .rounded))
                         .lineLimit(1)
                     if cloneCount > 1 {
                         CloneBadge(count: cloneCount)
@@ -210,7 +201,7 @@ struct SingleRepositoryView: View {
                 }
                 Text(repository.abbreviatedPath)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.primary.opacity(0.62))
                     .lineLimit(1)
                     .truncationMode(.head)
                     .help(repository.pathToRoot)
@@ -257,7 +248,7 @@ struct SingleRepositoryView: View {
             if let lastModified = repository.lastModified {
                 Text(lastModified, format: .relative(presentation: .named))
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Color.primary.opacity(0.5))
                     .lineLimit(1)
                     .fixedSize()
                     .help("Last updated")
