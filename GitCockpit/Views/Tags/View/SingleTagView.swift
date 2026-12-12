@@ -10,26 +10,15 @@ struct SingleTagView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let colors = tag.color.chipColors(dark: colorScheme == .dark)
         Text(tag.name)
             .lineLimit(1)
             .font(.system(size: size == .small ? 10.5 : 12, weight: .semibold, design: .rounded))
-            .foregroundStyle(tag.color.readableText)
+            .foregroundStyle(colors.text)
             .padding(.horizontal, size == .small ? 7 : 9)
             .padding(.vertical, size == .small ? 2 : 3.5)
-            .background {
-                // Filled with the tag color, so the text contrast does not depend on the surface below.
-                Capsule()
-                    .fill(tag.color.color)
-                    .overlay(Capsule().fill(LinearGradient(
-                        colors: [.white.opacity(0.14), .clear], startPoint: .top, endPoint: .bottom
-                    )))
-            }
-            .overlay(
-                Capsule().strokeBorder(
-                    colorScheme == .dark ? Color.white.opacity(0.2) : Color.black.opacity(0.1),
-                    lineWidth: 0.5
-                )
-            )
+            .background(colors.fill, in: Capsule())
+            .overlay(Capsule().strokeBorder(colors.rim, lineWidth: 1))
             .fixedSize()
             .help(tag.name)
             .accessibilityLabel(Text("Tag \(tag.name)"))

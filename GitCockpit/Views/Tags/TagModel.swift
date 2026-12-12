@@ -56,6 +56,66 @@ extension ColorComponents {
     }
 }
 
+// MARK: - Tinted chip colors
+
+extension ColorComponents {
+    static let white = ColorComponents(red: 1, green: 1, blue: 1)
+    static let black = ColorComponents(red: 0, green: 0, blue: 0)
+    /// Typical card surface in dark mode, used to estimate what is behind a translucent chip.
+    static let darkSurface = ColorComponents(red: 0.17, green: 0.17, blue: 0.18)
+
+    /// Linear blend: `amount` 0 keeps this color, 1 gives `other`.
+    func mixed(with other: ColorComponents, amount: Double) -> ColorComponents {
+        ColorComponents(
+            red: red + (other.red - red) * amount,
+            green: green + (other.green - green) * amount,
+            blue: blue + (other.blue - blue) * amount
+        )
+    }
+
+    /// WCAG contrast ratio between two colors (1…21).
+    func contrast(with other: ColorComponents) -> Double {
+        let (lighter, darker) = luminance > other.luminance ? (luminance, other.luminance) : (other.luminance, luminance)
+        return (lighter + 0.05) / (darker + 0.05)
+    }
+
+    /// The same hue, darkened (light background) or lightened (dark background) just enough to reach
+    /// `minimum` contrast. Saturated hues stay recognizable; only yellow-ish ones need noticeable help.
+    func readable(on background: ColorComponents, minimum: Double = 4.5) -> ColorComponents {
+        let target: ColorComponents = background.luminance > 0.4 ? .black : .white
+        var candidate = self
+        var amount = 0.0
+        while candidate.contrast(with: background) < minimum, amount < 1 {
+            amount += 0.05
+            candidate = mixed(with: target, amount: amount)
+        }
+        return candidate
+    }
+
+    /// Colors of a tinted tag chip: text in the tag's hue, a rim in the hue and a lighter,
+    /// translucent fill of the same hue.
+    struct ChipColors {
+        let text: Color
+        let rim: Color
+        let fill: Color
+    }
+
+    func chipColors(dark: Bool) -> ChipColors {
+        // Lighter version of the hue, laid over the surface semi-transparently.
+        let tint = mixed(with: .white, amount: dark ? 0.25 : 0.55)
+        let fillOpacity = dark ? 0.24 : 0.5
+        let surface: ColorComponents = dark ? .darkSurface : .white
+        let estimatedBackground = surface.mixed(with: tint, amount: fillOpacity)
+        let text = readable(on: estimatedBackground)
+        return ChipColors(
+            text: text.color,
+            // The rim uses the readable shade too, so very dark (or light) tag colors keep a visible edge.
+            rim: text.color.opacity(dark ? 0.65 : 0.55),
+            fill: tint.color.opacity(fillOpacity)
+        )
+    }
+}
+
 /// Distinct, saturated colors for new tags (Apple system hues).
 enum TagPalette {
     static let colors: [ColorComponents] = [
