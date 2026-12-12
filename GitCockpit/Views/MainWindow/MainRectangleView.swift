@@ -4,7 +4,6 @@
 //  Created by Christoph Rohde on 29.05.23.
 //
 
-import SwiftData
 import SwiftUI
 
 // ! deprecated
@@ -12,8 +11,8 @@ struct MainRectangleView: View {
     private let width: CGFloat
     private let height: CGFloat
 
-    @Query() // sort: \RepositoryModel
-    private var repositories: [RepositoryModel]
+    @Environment(AppDataStore.self)
+    private var dataStore
 
     @State
     private var isPresented: Bool = false
@@ -28,7 +27,7 @@ struct MainRectangleView: View {
 
     var body: some View {
         ZStack {
-            RepoGridView(repos: repositories, selectedRepo: selectedRepo)
+            RepoGridView(repos: dataStore.repositories, selectedRepo: selectedRepo)
         }
         .navigationTitle(SidebarRegister.allRepositorys.displayedName)
         .inspector(isPresented: $isPresented) {
@@ -52,5 +51,6 @@ struct MainRectangleView: View {
 
 #Preview("MainRectangleView") {
     MainRectangleView(width: 0.9, height: 0.9)
+        .environment(AppDataStore.preview)
         .frame(width: 600)
 }

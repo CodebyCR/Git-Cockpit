@@ -7,7 +7,8 @@
 
 import SwiftUI
 
-struct Language: CaseIterable, Hashable, Equatable {
+/// Immutable value; only `LocalizedStringKey` lacks a `Sendable` annotation.
+struct Language: CaseIterable, Hashable, Equatable, @unchecked Sendable {
     let id: UUID
     let language: LocalizedStringKey
     let locale: Locale

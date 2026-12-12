@@ -7,49 +7,62 @@
 
 import SwiftUI
 
-enum PathActions: CaseIterable {
-    case cloneGitRepo
-    case remove
-
-    static var allCases: [PathActions] {
-        return [.cloneGitRepo, .remove]
-    }
-}
-
+/// One row in Settings → Locations.
 struct SingleSearchPathView: View {
-    @Environment(\.modelContext) private var modelContext
-    @State var searchPathModel: SearchPathModel
+    @Environment(AppDataStore.self) private var dataStore
+    let searchPathModel: SearchPathModel
+
+    private var repositoryCount: Int {
+        dataStore.repositories(inSearchPath: searchPathModel.path).count
+    }
+
+    private var exists: Bool {
+        FileManager.default.isExistingDirectory(searchPathModel.path)
+    }
 
     var body: some View {
-        VStack {
-            HStack {
-                Text(searchPathModel.path)
-                Spacer()
-                HStack {
-                    Menu("Path Action") {
-                        Button {
-                            // Implement actual cloning logic here
-                        } label: {
-                            Text("Clone into Path")
-                            Image(systemName: "plus")
-                                .foregroundColor(.green)
-                        }
+        HStack(spacing: 10) {
+            Image(systemName: exists ? "folder.fill" : "exclamationmark.triangle.fill")
+                .foregroundStyle(exists ? Color.accentColor : .orange)
+                .font(.title3)
 
-                        Divider()
+            VStack(alignment: .leading, spacing: 2) {
+                Text(searchPathModel.displayName)
+                    .fontWeight(.medium)
+                Text(exists
+                     ? (searchPathModel.path as NSString).abbreviatingWithTildeInPath
+                     : String(localized: "Folder not found"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .truncationMode(.middle)
+                    .lineLimit(1)
+            }
 
-                        Button {
-                            modelContext.delete(searchPathModel)
-                        } label: {
-                            Text("Remove")
-                            Image(systemName: "trash")
-                                .foregroundColor(.red)
-                        }
-                    }
-                    .menuStyle(.borderedButton)
-                }.frame(width: 200)
+            Spacer()
+
+            Text(repositoryCount == 1 ? String(localized: "1 repository") : String(localized: "\(repositoryCount) repositories"))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+
+            Button(role: .destructive) {
+                dataStore.removeSearchPath(searchPathModel)
+            } label: {
+                Image(systemName: "minus.circle.fill")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+            .help("Remove location")
+        }
+        .padding(.vertical, 4)
+        .contextMenu {
+            Button("Show in Finder", systemImage: "folder") {
+                NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: searchPathModel.path)
             }
             Divider()
+            Button("Remove Location", systemImage: "minus.circle", role: .destructive) {
+                dataStore.removeSearchPath(searchPathModel)
+            }
         }
-        .padding()
     }
 }

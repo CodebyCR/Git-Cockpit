@@ -7,7 +7,8 @@
 
 import SwiftUI
 
-struct SidebarItem: Identifiable, CaseIterable, Hashable {
+/// Immutable value; only `LocalizedStringKey` lacks a `Sendable` annotation.
+struct SidebarItem: Identifiable, CaseIterable, Hashable, @unchecked Sendable {
     let id: UUID
     let icon: String
     let displayName: LocalizedStringKey

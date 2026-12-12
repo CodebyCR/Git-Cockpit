@@ -34,33 +34,24 @@ struct GitHeadParser {
         self.repoRootPath = path
     }
 
+    /// The checked-out branch (e.g. `feature/login`), or the short commit hash for a detached HEAD.
     func getCurrentBranch() -> Result<String, GitHeadError> {
-        let headPath = repoRootPath / ".git/HEAD"
+        let headURL = repoRootPath.appending(path: ".git/HEAD")
 
-        guard let headContent = readFile(atPath: headPath.path) else {
-            return .failure(.fileReadError(headPath.absoluteString))
+        guard let headContent = try? String(contentsOf: headURL, encoding: .utf8) else {
+            return .failure(.fileReadError(headURL.path))
         }
 
-        let subString = headContent
-            .trimmingCharacters(in: .whitespaces)
-            .split(separator: "/")
-            .last
+        let head = headContent.trimmingCharacters(in: .whitespacesAndNewlines)
+        let refPrefix = "ref: refs/heads/"
 
-        guard let subString else {
-//             print("Branch name can't be accessed.")
-            return .failure(.unreadableBranchName)
+        if head.hasPrefix(refPrefix) {
+            let branch = String(head.dropFirst(refPrefix.count))
+            return branch.isEmpty ? .failure(.unreadableBranchName) : .success(branch)
         }
-
-        return .success(String(subString))
-    }
-
-    private func readFile(atPath path: String) -> String? {
-        do {
-            let contents = try String(contentsOfFile: path.replacingOccurrences(of: "%20", with: " "), encoding: .utf8)
-            return contents
-        } catch {
-            print("Error reading file: \(error)")
-            return nil
+        if head.count >= 7, head.allSatisfy(\.isHexDigit) {
+            return .success(String(head.prefix(7)))
         }
+        return .failure(.unparsable)
     }
 }

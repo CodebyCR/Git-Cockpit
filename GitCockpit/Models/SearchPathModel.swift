@@ -6,28 +6,22 @@
 //
 
 import Foundation
-import SwiftData
 
-@Model
-class SearchPathModel: Identifiable, Hashable {
-    @Attribute(.unique)
+/// A folder that is scanned recursively for local git repositories.
+struct SearchPathModel: Identifiable, Hashable, Codable, Sendable {
     let path: String
-    let displayName: String
+
+    var id: String { path }
+
+    var displayName: String {
+        URL(fileURLWithPath: path).lastPathComponent
+    }
 
     init(path: String) {
         self.path = path
-        self.displayName = URL(fileURLWithPath: path).lastPathComponent
-    }
-
-    static func == (lhs: SearchPathModel, rhs: SearchPathModel) -> Bool {
-        return lhs.path == rhs.path
-    }
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(path)
     }
 
     var sidebarRegister: SidebarRegister {
-        return SidebarRegister(displayedName: displayName, icon: "folder")
+        SidebarRegister(displayedName: displayName, icon: "folder")
     }
 }

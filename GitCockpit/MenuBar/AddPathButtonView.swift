@@ -5,56 +5,28 @@
 //  Created by Christoph Rohde on 16.11.23.
 //
 
-import SwiftData
 import SwiftUI
 
+/// "Add Folder…" — lets the user pick a folder that is scanned for repositories.
 struct AddPathButtonView: View {
-    private let dictionaryPicker = DirectoryPicker()
-    @Environment(\.modelContext)
-    private var modelContext
+    private let directoryPicker = DirectoryPicker()
+
+    @Environment(AppDataStore.self)
+    private var dataStore
 
     var body: some View {
-        Button("", systemImage: "folder.badge.plus", action: {
-            if let dirPath = dictionaryPicker.chosePath() {
-                let newSearchPath = SearchPathModel(path: dirPath)
-
-                AddPathButtonView.add(SearchPath: newSearchPath, toContext: modelContext)
-
-                let gitRepos = GitRepoHandler.getGitRepositories(from: [newSearchPath])
-
-                for repo in gitRepos {
-                    print("Test: \(repo.name)")
-                }
+        Button("Add Folder…", systemImage: "folder.badge.plus") {
+            if let path = directoryPicker.chosePath(withDialogTitle: String(localized: "Choose a folder with git repositories")) {
+                dataStore.addSearchPath(path)
             }
-        })
+        }
         .keyboardShortcut("n", modifiers: [.command, .shift])
+        .help("Add a folder that contains git repositories (⇧⌘N)")
     }
-
-    static func add(SearchPath newSearchPathModel: SearchPathModel, toContext modelContext: ModelContext) {
-        print("SearchPath: \(newSearchPathModel.path)")
-        print("ModelContext: \(modelContext.insertedModelsArray)")
-
-        modelContext.insert(newSearchPathModel)
-
-        let queue = DispatchQueue.global(qos: .default)
-
-        queue.async {
-            addRepositoryRootPaths(from: newSearchPathModel, into: modelContext)
-        }
-    }
-
-    static func addRepositoryRootPaths(from searchPath: SearchPathModel, into context: ModelContext) {
-
-        for path in GitRepoHandler.getGitRepositories(for: searchPath) {
-            let newRepoWrapper = RepositoryWrapper(pathToRoot: path)
-            context.insert(newRepoWrapper)
-        }
-
-    }
-
 }
 
 #Preview {
     AddPathButtonView()
-        .frame(minWidth: 100, minHeight: 50)
+        .environment(AppDataStore.preview)
+        .padding()
 }

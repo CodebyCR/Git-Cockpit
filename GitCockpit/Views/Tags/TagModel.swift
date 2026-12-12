@@ -5,10 +5,13 @@
 //  Created by Christoph Rohde on 17.03.24.
 //
 
-import SwiftData
+import GitCockpitCore
 import SwiftUI
 
-struct ColorComponents: Codable {
+/// Tags are stored in the shared SQLite database (see `GitCockpitCore.Tag`).
+typealias TagModel = Tag
+
+struct ColorComponents: Codable, Hashable {
     let red: Double
     let green: Double
     let blue: Double
@@ -27,22 +30,8 @@ struct ColorComponents: Codable {
     }
 }
 
-@Model
-class TagModel: Identifiable {
-    let id: UUID
-    @Attribute(.unique)
-    let name: String
-    var color: ColorComponents
-
-    init(name: String) {
-        id = UUID()
-        self.name = name
-        color = ColorComponents.fromColor(.random())
-    }
-
-    init(name: String, color: Color) {
-        id = UUID()
-        self.name = name
-        self.color = ColorComponents.fromColor(color)
+extension Tag {
+    var color: ColorComponents {
+        ColorComponents(red: red, green: green, blue: blue)
     }
 }
