@@ -39,8 +39,6 @@ struct NavigationManagerView: View {
                 detail
             }
         }
-        .searchable(text: $searchText, placement: .sidebar, prompt: "Search or #tag")
-        .searchSuggestions { tagSuggestions }
         // Opening a project from the search results shows it; picking a sidebar entry leaves it.
         .onChange(of: dataStore.openedProjectID) { _, id in
             if id != nil { searchText = "" }
@@ -66,27 +64,6 @@ struct NavigationManagerView: View {
             if let error = dataStore.errorMessage {
                 ErrorToast(message: error) { dataStore.errorMessage = nil }
                     .padding()
-            }
-        }
-    }
-
-    // MARK: Search suggestions
-
-    /// Tags as one-click suggestions under the search field: all of them while the field is empty,
-    /// the matching ones while typing `#…`.
-    @ViewBuilder
-    private var tagSuggestions: some View {
-        let text = searchText.trimmingCharacters(in: .whitespaces)
-        if text.isEmpty || text.hasPrefix("#") {
-            let term = text.dropFirst().lowercased()
-            let tags = dataStore.tags.filter { term.isEmpty || $0.name.lowercased().hasPrefix(term) }
-            ForEach(tags) { tag in
-                Label {
-                    Text(tag.name)
-                } icon: {
-                    Image(systemName: "circle.fill").foregroundStyle(tag.color.color)
-                }
-                .searchCompletion("#" + tag.name)
             }
         }
     }
@@ -140,7 +117,7 @@ struct NavigationManagerView: View {
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
         .safeAreaInset(edge: .top, spacing: 0) {
-            SidebarBrand()
+            SidebarHeader(searchText: $searchText)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             SidebarAccountView { selection = .gitHub }
@@ -252,11 +229,64 @@ private struct NewTagButton: View {
 
 // MARK: - Brand
 
-/// App icon and name above the library, like the header of a modern chat or utility app.
-private struct SidebarBrand: View {
+/// App icon and name, then the search field, then (while searching for tags) tag chips to pick from.
+private struct SidebarHeader: View {
+    @Binding var searchText: String
+
+    @Environment(AppDataStore.self)
+    private var dataStore
+    @FocusState private var isSearchFocused: Bool
+
+    /// Read from the bundle: `applicationIconImage` can return a stale cached icon for a freshly built app.
+    private static let appIcon: NSImage = Bundle.main.url(forResource: "AppIcon", withExtension: "icns")
+        .flatMap(NSImage.init(contentsOf:)) ?? NSApplication.shared.applicationIconImage
+
+    private var trimmed: String { searchText.trimmingCharacters(in: .whitespaces) }
+
+    /// Tags to offer: all while the field is focused and empty, the matching ones while typing `#…`.
+    private var suggestedTags: [TagModel] {
+        guard isSearchFocused, trimmed.isEmpty || trimmed.hasPrefix("#") else { return [] }
+        let term = trimmed.dropFirst().lowercased()
+        return dataStore.tags.filter { term.isEmpty || $0.name.lowercased().hasPrefix(term) }
+    }
+
     var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            brand
+            searchField
+            if !suggestedTags.isEmpty {
+                FlowLayout(spacing: 5) {
+                    ForEach(suggestedTags) { tag in
+                        Button {
+                            searchText = "#" + tag.name
+                        } label: {
+                            SingleTagView(tag: tag, size: .small)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Search for “\(tag.name)”")
+                    }
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 4)
+        .padding(.bottom, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(CockpitTheme.Motion.fast, value: suggestedTags.map(\.id))
+        // Frosted glass, for list rows scrolling under the header.
+        .background(.thickMaterial)
+        .background {
+            // ⌘F focuses the search field (what `.searchable` used to provide).
+            Button("Search") { isSearchFocused = true }
+                .keyboardShortcut("f", modifiers: .command)
+                .hidden()
+        }
+    }
+
+    private var brand: some View {
         HStack(spacing: 10) {
-            Image("git_cockpit_icon")
+            Image(nsImage: Self.appIcon)
                 .resizable()
                 .interpolation(.high)
                 .frame(width: 30, height: 30)
@@ -265,10 +295,87 @@ private struct SidebarBrand: View {
                 .font(.system(size: 19, weight: .bold, design: .rounded))
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 6)
-        .padding(.bottom, 10)
+        .padding(.horizontal, 4)
         .accessibilityElement(children: .combine)
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+            TextField("Search or #tag", text: $searchText)
+                .textFieldStyle(.plain)
+                .focused($isSearchFocused)
+                .onExitCommand {
+                    searchText = ""
+                    isSearchFocused = false
+                }
+            if !searchText.isEmpty {
+                Button {
+                    searchText = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .font(.system(size: 13))
+        .padding(.horizontal, 9)
+        .frame(height: 30)
+        .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(isSearchFocused ? Color.accentColor.opacity(0.7) : Color.primary.opacity(0.08), lineWidth: 1)
+        )
+        .animation(CockpitTheme.Motion.fast, value: isSearchFocused)
+    }
+}
+
+/// Wraps its children onto new lines, like text.
+private struct FlowLayout: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
+        return CGSize(width: proposal.width ?? rows.map(\.width).max() ?? 0, height: rows.last.map { $0.top + $0.height } ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        for row in arrange(width: bounds.width, subviews: subviews) {
+            for item in row.items {
+                subviews[item.index].place(
+                    at: CGPoint(x: bounds.minX + item.offset, y: bounds.minY + row.top),
+                    proposal: ProposedViewSize(item.size)
+                )
+            }
+        }
+    }
+
+    private struct Row {
+        var items: [(index: Int, offset: CGFloat, size: CGSize)] = []
+        var top: CGFloat = 0
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
+        var rows: [Row] = [Row()]
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            if rows[rows.count - 1].width + size.width > width, !rows[rows.count - 1].items.isEmpty {
+                let previous = rows[rows.count - 1]
+                rows.append(Row(top: previous.top + previous.height + spacing))
+            }
+            var row = rows[rows.count - 1]
+            let offset = row.items.isEmpty ? 0 : row.width + spacing
+            row.items.append((index, offset, size))
+            row.width = offset + size.width
+            row.height = max(row.height, size.height)
+            rows[rows.count - 1] = row
+        }
+        return rows
     }
 }
 
@@ -311,6 +418,8 @@ private struct SidebarAccountView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
         }
+        // Frosted glass: the sidebar list scrolls underneath, so blur it instead of showing it through.
+        .background(.thickMaterial)
     }
 
     @ViewBuilder
