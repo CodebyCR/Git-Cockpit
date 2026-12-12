@@ -10,12 +10,11 @@ let package = Package(
         .executable(name: "gitcockpit-mcp", targets: ["gitcockpit-mcp"])
     ],
     dependencies: [
-        // Language breakdown, lines of code, growth history (`project-info`). Local checkout for now;
-        // switch to the repository URL once it is pushed.
-        .package(path: "/Users/chris/Code/Project-Info"),
-        // FSEvents-based folder watching (branch `fsevents`): database changes from the CLI/MCP and
-        // repositories cloned into a location show up without polling.
-        .package(path: "/Volumes/Code/Swift/Swift-Hotfolder")
+        // Language breakdown, lines of code, growth history (`project-info`).
+        .package(url: "https://github.com/CodebyCR/Project-Info.git", branch: "main"),
+        // FSEvents-based folder watching: database changes from the CLI/MCP and repositories cloned
+        // into a location show up without polling. Switch to `from: "2.0.0"` once it is tagged.
+        .package(url: "https://github.com/CodebyCR/Swift-Hotfolder.git", branch: "fsevents")
     ],
     targets: [
         // SQLite database, the store API and the GitHub client. Shared by app and CLI.

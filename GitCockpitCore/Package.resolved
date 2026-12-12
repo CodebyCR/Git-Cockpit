@@ -1,6 +1,15 @@
 {
-  "originHash" : "086cf00995f2878843a0e2594ce18bd84e1b6b447ba0d16d74328df68a89fc8e",
+  "originHash" : "bcb94447c7f1d891434b84cc39e2d6ed4818c34592ea442bfe9feecf0a759751",
   "pins" : [
+    {
+      "identity" : "project-info",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/CodebyCR/Project-Info.git",
+      "state" : {
+        "branch" : "main",
+        "revision" : "be333cf65933a8fed343c1d479afc3b8c714f2de"
+      }
+    },
     {
       "identity" : "swift-argument-parser",
       "kind" : "remoteSourceControl",
@@ -8,6 +17,15 @@
       "state" : {
         "revision" : "6a52f3251125d74daf04fcbd5e6f08a75d074382",
         "version" : "1.8.2"
+      }
+    },
+    {
+      "identity" : "swift-hotfolder",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/CodebyCR/Swift-Hotfolder.git",
+      "state" : {
+        "branch" : "fsevents",
+        "revision" : "1547dbd22549b3c0b563d1a0cc2a3d9548a96158"
       }
     }
   ],
