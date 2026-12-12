@@ -25,6 +25,9 @@ final class AppDataStore {
     /// Incremented on every reload (also after edits made by the MCP server).
     private(set) var revision = 0
 
+    /// Sidebar entry to show next, set from places outside the sidebar (e.g. a tag in the search results).
+    var pendingSidebarSelection: SidebarSelection?
+
     /// Project (RepositoryWrapper id) shown in the detail column instead of the library, and its tab.
     private(set) var openedProjectID: Int64?
     var projectTab: ProjectTab = .board
@@ -311,6 +314,44 @@ final class AppDataStore {
         } catch {
             return false
         }
+    }
+
+    /// Creates a tag and returns it, or `nil` if the name is empty or taken.
+    @discardableResult
+    func createTag(name: String, components: ColorComponents) -> TagModel? {
+        do {
+            let tag = try store.createTag(
+                name: name, red: components.red, green: components.green, blue: components.blue
+            )
+            reload()
+            return tag
+        } catch {
+            return nil
+        }
+    }
+
+    /// Renames and/or recolors a tag. - Returns: `false` if the new name is empty or taken.
+    @discardableResult
+    func updateTag(_ tag: TagModel, name: String, components: ColorComponents) -> Bool {
+        do {
+            try store.updateTag(
+                id: tag.id, name: name, red: components.red, green: components.green, blue: components.blue
+            )
+            reload()
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// Adds `tag` to the local repository at `path` (drag and drop onto a sidebar tag).
+    @discardableResult
+    func addTag(_ tag: TagModel, toRepositoryAt path: String) -> Bool {
+        guard let repository = repositories.first(where: { $0.pathToRoot == path }) else { return false }
+        let current = tags(for: repository)
+        guard !current.contains(where: { $0.id == tag.id }) else { return true }
+        setTags(current + [tag], for: repository)
+        return true
     }
 
     func deleteTag(_ tag: TagModel) {

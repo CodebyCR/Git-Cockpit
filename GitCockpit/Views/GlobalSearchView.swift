@@ -23,12 +23,31 @@ struct GlobalSearchView: View {
 
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
 
+    /// `#swift` searches tags only (by prefix), like `gitcockpit search` and the MCP server.
+    private var isTagQuery: Bool { trimmedQuery.hasPrefix("#") }
+
+    private var tagTerm: String {
+        isTagQuery ? String(trimmedQuery.dropFirst()).trimmingCharacters(in: .whitespaces) : trimmedQuery
+    }
+
+    private func tagMatches(_ tag: TagModel) -> Bool {
+        guard !tagTerm.isEmpty else { return isTagQuery }
+        return isTagQuery
+            ? tag.name.lowercased().hasPrefix(tagTerm.lowercased())
+            : tag.name.localizedCaseInsensitiveContains(tagTerm)
+    }
+
+    private var matchingTags: [TagModel] {
+        dataStore.tags.filter(tagMatches)
+    }
+
     private var repositoryGroups: [RepositoryGroup] {
         let matches = dataStore.repositories.filter { repo in
-            [repo.displayName, repo.pathToRoot, repo.currentBranch, repo.gitHubFullName, repo.remoteHost]
+            if dataStore.tags(for: repo).contains(where: tagMatches) { return true }
+            guard !isTagQuery else { return false }
+            return [repo.displayName, repo.pathToRoot, repo.currentBranch, repo.gitHubFullName, repo.remoteHost]
                 .compactMap { $0 }
                 .contains { $0.localizedCaseInsensitiveContains(trimmedQuery) }
-                || dataStore.tags(for: repo).contains { $0.name.localizedCaseInsensitiveContains(trimmedQuery) }
         }
         return RepositoryGroup.make(from: matches)
             .sorted { $0.primary.displayName.localizedStandardCompare($1.primary.displayName) == .orderedAscending }
@@ -51,8 +70,9 @@ struct GlobalSearchView: View {
     var body: some View {
         let groups = repositoryGroups
         let results = dataStore.search(trimmedQuery)
-        let remote = remoteMatches
-        let total = groups.count + results.cards.count + results.notes.count + remote.count
+        let remote = isTagQuery ? [] : remoteMatches
+        let tags = matchingTags
+        let total = tags.count + groups.count + results.cards.count + results.notes.count + remote.count
 
         VStack(spacing: 0) {
             PageHeader(
@@ -65,10 +85,19 @@ struct GlobalSearchView: View {
             } else {
                 List(selection: $selection) {
                     Group {
+                        if !tags.isEmpty {
+                            Section("Tags") {
+                                TagResultsRow(tags: tags)
+                            }
+                        }
                         if !groups.isEmpty {
                             Section("Repositories") {
                                 ForEach(groups) { group in
-                                    RepositoryResultRow(group: group, query: trimmedQuery)
+                                    RepositoryResultRow(
+                                        group: group,
+                                        tags: dataStore.tags(for: group.primary),
+                                        query: trimmedQuery
+                                    )
                                         .tag(group.primary.id)
                                         .contextMenu { RepositoryActions(repository: group.primary) }
                                 }
@@ -177,8 +206,39 @@ private struct ResultRow: View {
     }
 }
 
+/// Matching tags as chips; a click opens the tag's library page.
+private struct TagResultsRow: View {
+    let tags: [TagModel]
+
+    @Environment(AppDataStore.self)
+    private var dataStore
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(tags) { tag in
+                    Button {
+                        dataStore.pendingSidebarSelection = .tag(tag.id)
+                    } label: {
+                        HStack(spacing: 6) {
+                            SingleTagView(tag: tag)
+                            Text("\(dataStore.usageCount(of: tag))")
+                                .font(CockpitTheme.Fonts.captionMono)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .help("Show repositories tagged “\(tag.name)”")
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+}
+
 private struct RepositoryResultRow: View {
     let group: RepositoryGroup
+    var tags: [TagModel] = []
     let query: String
 
     var body: some View {
@@ -199,6 +259,9 @@ private struct RepositoryResultRow: View {
                     .truncationMode(.head)
             }
             Spacer(minLength: 8)
+            if !tags.isEmpty {
+                TagStrip(tags: tags)
+            }
             if let branch = group.primary.currentBranch {
                 InfoChip(text: branch, systemImage: "arrow.triangle.branch")
             }

@@ -231,6 +231,12 @@ struct RepositoryLibraryView: View {
             cloneCount: group.clones.count,
             isSelected: group.contains(selection)
         )
+        // Drag onto a tag in the sidebar to tag the repository.
+        .draggable(repository.pathToRoot) {
+            Label(repository.displayName, systemImage: "folder")
+                .padding(8)
+                .background(.regularMaterial, in: Capsule())
+        }
         .onTapGesture(count: 2) { openBoard(for: repository) }
         .onTapGesture { select(repository) }
         .accessibilityAction { select(repository) }

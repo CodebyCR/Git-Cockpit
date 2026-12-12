@@ -63,8 +63,7 @@ struct SelectTagPopupView: View {
 
     private func createTag() {
         let name = newTagName.trimmingCharacters(in: .whitespaces)
-        guard dataStore.createTag(name: name, color: .random()),
-              let tag = dataStore.tags.first(where: { $0.name == name })
+        guard let tag = dataStore.createTag(name: name, components: TagPalette.next(avoiding: dataStore.tags))
         else { return }
         selectedTags.append(tag)
         newTagName = ""

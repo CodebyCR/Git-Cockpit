@@ -106,6 +106,36 @@ struct LocalRepositoryTests {
         #expect(try store.search("   ").isEmpty)
     }
 
+    @Test func searchFindsProjectsByTag() throws {
+        let app = try store.upsertRepository(name: "App", localPath: "/a", githubFullName: nil)
+        let lib = try store.upsertRepository(name: "Lib", localPath: "/l", githubFullName: nil)
+        let swiftUI = try store.createTag(name: "SwiftUI", red: 0.2, green: 0.4, blue: 0.9)
+        let client = try store.createTag(name: "Client X", red: 0.9, green: 0.3, blue: 0.2)
+        try store.setTags([swiftUI.id], forRepository: app.id)
+        try store.setTags([client.id], forRepository: lib.id)
+
+        // Free text matches tag names, and the tagged projects come along.
+        let free = try store.search("swiftui")
+        #expect(free.tags.map(\.name) == ["SwiftUI"])
+        #expect(free.projects.map(\.id) == [app.id])
+
+        // `#` searches tags only, by prefix: "#cli" finds "Client X", not "App".
+        let tagged = try store.search("#cli")
+        #expect(tagged.tags.map(\.name) == ["Client X"])
+        #expect(tagged.projects.map(\.id) == [lib.id])
+        #expect(try store.search("#").isEmpty)
+    }
+
+    @Test func tagsCanBeRenamedAndRecoloredButStayUnique() throws {
+        let tag = try store.createTag(name: "Swift", red: 1, green: 0.5, blue: 0)
+        try store.createTag(name: "Rust", red: 0.6, green: 0.3, blue: 0.1)
+
+        let renamed = try store.updateTag(id: tag.id, name: "Swift 6", red: 0, green: 0.5, blue: 1)
+        #expect(try store.tags().first { $0.id == tag.id } == renamed)
+        #expect(throws: CockpitError.self) { try store.updateTag(id: tag.id, name: "rust", red: 0, green: 0, blue: 0) }
+        #expect(throws: CockpitError.self) { try store.updateTag(id: 999, name: "Ghost", red: 0, green: 0, blue: 0) }
+    }
+
     @Test func nestedTransactionsRollBackIndependently() throws {
         try store.database.transaction {
             try store.addSearchPath("/kept")

@@ -7,19 +7,32 @@ struct SingleTagView: View {
     var tag: TagModel
     var size: Size = .regular
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
-        HStack(spacing: 5) {
-            Circle()
-                .fill(tag.color.color)
-                .frame(width: size == .small ? 6 : 8, height: size == .small ? 6 : 8)
-            Text(tag.name)
-                .lineLimit(1)
-        }
-        .font(size == .small ? .caption2.weight(.medium) : .callout.weight(.medium))
-        .padding(.horizontal, size == .small ? 6 : 9)
-        .padding(.vertical, size == .small ? 2 : 4)
-        .background(tag.color.color.opacity(0.15), in: Capsule())
-        .overlay(Capsule().strokeBorder(tag.color.color.opacity(0.35), lineWidth: 1))
+        Text(tag.name)
+            .lineLimit(1)
+            .font(.system(size: size == .small ? 10.5 : 12, weight: .semibold, design: .rounded))
+            .foregroundStyle(tag.color.readableText)
+            .padding(.horizontal, size == .small ? 7 : 9)
+            .padding(.vertical, size == .small ? 2 : 3.5)
+            .background {
+                // Filled with the tag color, so the text contrast does not depend on the surface below.
+                Capsule()
+                    .fill(tag.color.color)
+                    .overlay(Capsule().fill(LinearGradient(
+                        colors: [.white.opacity(0.14), .clear], startPoint: .top, endPoint: .bottom
+                    )))
+            }
+            .overlay(
+                Capsule().strokeBorder(
+                    colorScheme == .dark ? Color.white.opacity(0.2) : Color.black.opacity(0.1),
+                    lineWidth: 0.5
+                )
+            )
+            .fixedSize()
+            .help(tag.name)
+            .accessibilityLabel(Text("Tag \(tag.name)"))
     }
 }
 

@@ -40,7 +40,7 @@ COMMANDS
   clone <url|owner/repo> [--into <folder>]
                                       git clone, then add the new repository
   duplicates [--json] [--no-git]      Repositories cloned more than once and the state of each clone
-  search <query> [--json]             Search projects, cards and notes
+  search <query> [--json]             Search projects, tags, cards and notes (#tag: tags only)
   stats [<path|project>] [--json] [--history]
                                       Languages, lines of code and TODOs (via Project-Info)
   mcp                                 Run the MCP server on stdio (same as gitcockpit-mcp)
@@ -201,8 +201,15 @@ do {
 @MainActor func search(_ query: String, json: Bool) throws {
     let results = try store.search(query)
     if json {
-        struct Output: Encodable { let projects: [RepositoryWrapper]; let cards: [Card]; let notes: [RepositoryWrapper] }
-        try printJSON(Output(projects: results.projects, cards: results.cards, notes: results.notes))
+        struct Output: Encodable {
+            let projects: [RepositoryWrapper]
+            let cards: [Card]
+            let notes: [RepositoryWrapper]
+            let tags: [String]
+        }
+        try printJSON(Output(
+            projects: results.projects, cards: results.cards, notes: results.notes, tags: results.tags.map(\.name)
+        ))
         return
     }
     guard !results.isEmpty else {
@@ -210,6 +217,9 @@ do {
         return
     }
     let names = Dictionary(uniqueKeysWithValues: try store.repositories().map { ($0.id, $0.name) })
+    if !results.tags.isEmpty {
+        print("Tags  " + results.tags.map { "#\($0.name)" }.joined(separator: "  "))
+    }
     if !results.projects.isEmpty {
         print("Projects")
         results.projects.forEach { print("  \($0.name)  \(tildePath($0.localPath ?? $0.githubFullName ?? ""))") }

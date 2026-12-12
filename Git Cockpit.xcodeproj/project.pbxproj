@@ -34,6 +34,7 @@
 		8E2B14FE2BE6AD55004FC9E6 /* MultiTagView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2B14FD2BE6AD54004FC9E6 /* MultiTagView.swift */; };
 		8E2B15002BE6AD77004FC9E6 /* SelectTagPopupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2B14FF2BE6AD77004FC9E6 /* SelectTagPopupView.swift */; };
 		8E2B15022BE6AD98004FC9E6 /* SingleTagView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2B15012BE6AD98004FC9E6 /* SingleTagView.swift */; };
+		B7C8D9E0F1A2031425364759 /* TagEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B8C9D0E1F2031425364758 /* TagEditorView.swift */; };
 		8E2B15042BE6AE65004FC9E6 /* MultiRepositoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2B15032BE6AE65004FC9E6 /* MultiRepositoryView.swift */; };
 		8E2B15062BE6AF46004FC9E6 /* SidebarRegister.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2B15052BE6AF46004FC9E6 /* SidebarRegister.swift */; };
 		8E415E912AFFBABF00F49FA9 /* SFSymbols.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E415E902AFFBABF00F49FA9 /* SFSymbols.swift */; };
@@ -122,6 +123,7 @@
 		8E2B14FD2BE6AD54004FC9E6 /* MultiTagView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiTagView.swift; sourceTree = "<group>"; };
 		8E2B14FF2BE6AD77004FC9E6 /* SelectTagPopupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectTagPopupView.swift; sourceTree = "<group>"; };
 		8E2B15012BE6AD98004FC9E6 /* SingleTagView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SingleTagView.swift; sourceTree = "<group>"; };
+		A7B8C9D0E1F2031425364758 /* TagEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagEditorView.swift; sourceTree = "<group>"; };
 		8E2B15032BE6AE65004FC9E6 /* MultiRepositoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiRepositoryView.swift; sourceTree = "<group>"; };
 		8E2B15052BE6AF46004FC9E6 /* SidebarRegister.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarRegister.swift; sourceTree = "<group>"; };
 		8E415E902AFFBABF00F49FA9 /* SFSymbols.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SFSymbols.swift; sourceTree = "<group>"; };
@@ -284,6 +286,7 @@
 				8E2B14FD2BE6AD54004FC9E6 /* MultiTagView.swift */,
 				8E2B14FF2BE6AD77004FC9E6 /* SelectTagPopupView.swift */,
 				8E2B15012BE6AD98004FC9E6 /* SingleTagView.swift */,
+				A7B8C9D0E1F2031425364758 /* TagEditorView.swift */,
 			);
 			path = View;
 			sourceTree = "<group>";
@@ -726,6 +729,7 @@
 				8E181F392B645B71000229C5 /* GlobalGitConfig.swift in Sources */,
 				8E18AEEE2B77A27B0070C3ED /* RepoInspectorView.swift in Sources */,
 				8E2B15022BE6AD98004FC9E6 /* SingleTagView.swift in Sources */,
+				B7C8D9E0F1A2031425364759 /* TagEditorView.swift in Sources */,
 				8E5BAB0A2AFFAEC000DA6350 /* SplashScreenView.swift in Sources */,
 				8E2B14FB2BE6AD1D004FC9E6 /* TagModel.swift in Sources */,
 				8E2299442B7DF5F500513007 /* GitChangelog.swift in Sources */,

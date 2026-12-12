@@ -237,7 +237,8 @@ public final class MCPServer {
             return try encode(SearchOutput(
                 projects: results.projects.map { ProjectSummary($0, counts: counts[$0.id] ?? [:]) },
                 cards: results.cards,
-                notes: results.notes.map { NoteMatch(projectID: $0.id, project: $0.name, notes: $0.notes) }
+                notes: results.notes.map { NoteMatch(projectID: $0.id, project: $0.name, notes: $0.notes) },
+                tags: results.tags.map(\.name)
             ))
 
         case "find_duplicates":
@@ -367,6 +368,8 @@ struct SearchOutput: Encodable {
     let projects: [ProjectSummary]
     let cards: [Card]
     let notes: [NoteMatch]
+    /// Matching tag names; projects carrying them are included in `projects`.
+    let tags: [String]
 }
 
 struct NoteMatch: Encodable {
@@ -465,7 +468,10 @@ extension MCPServer {
         Tool(
             name: "search",
             title: "Search",
-            description: "Searches project names, paths, GitHub names, card titles and bodies, and project notes.",
+            description: """
+                Searches project names, paths, GitHub names, tags, card titles and bodies, and project notes. \
+                Start the query with '#' to search tags only (e.g. '#swift').
+                """,
             properties: ["query": ["type": "string"]],
             required: ["query"],
             readOnly: true

@@ -39,12 +39,19 @@ struct NavigationManagerView: View {
                 detail
             }
         }
-        .searchable(text: $searchText, placement: .sidebar, prompt: "Repositories, cards, notes")
+        .searchable(text: $searchText, placement: .sidebar, prompt: "Search or #tag")
         // Opening a project from the search results shows it; picking a sidebar entry leaves it.
         .onChange(of: dataStore.openedProjectID) { _, id in
             if id != nil { searchText = "" }
         }
         .onChange(of: selection) { dataStore.closeProject() }
+        // A tag picked in the search results opens its library page.
+        .onChange(of: dataStore.pendingSidebarSelection) { _, request in
+            guard let request else { return }
+            searchText = ""
+            selection = request
+            dataStore.pendingSidebarSelection = nil
+        }
         .onChange(of: dataStore.searchPaths) { resetSelectionIfNeeded() }
         .onChange(of: dataStore.tags) { resetSelectionIfNeeded() }
         .overlay(alignment: .bottom) {
@@ -91,20 +98,14 @@ struct NavigationManagerView: View {
                     .foregroundStyle(.secondary)
             }
 
-            if !dataStore.tags.isEmpty {
-                Section("Tags") {
-                    ForEach(dataStore.tags) { tag in
-                        Label {
-                            Text(tag.name)
-                        } icon: {
-                            Circle()
-                                .fill(tag.color.color)
-                                .frame(width: 9, height: 9)
-                        }
+            Section("Tags") {
+                ForEach(dataStore.tags) { tag in
+                    SidebarTagRow(tag: tag)
                         .badge(dataStore.usageCount(of: tag))
                         .tag(SidebarSelection.tag(tag.id))
-                    }
                 }
+
+                NewTagButton()
             }
         }
         .listStyle(.sidebar)
@@ -143,6 +144,79 @@ struct NavigationManagerView: View {
             selection = .allRepositories
         default:
             break
+        }
+    }
+}
+
+// MARK: - Tags
+
+/// A tag in the sidebar: color dot and name. Drop repository cards here to tag them.
+private struct SidebarTagRow: View {
+    let tag: TagModel
+
+    @Environment(AppDataStore.self)
+    private var dataStore
+
+    @State private var isEditing = false
+    @State private var isConfirmingDelete = false
+    @State private var isTargeted = false
+
+    var body: some View {
+        Label {
+            Text(tag.name)
+        } icon: {
+            Circle()
+                .fill(tag.color.color)
+                // A rim keeps very dark or very light tag colors visible on any sidebar background.
+                .overlay(Circle().strokeBorder(Color.primary.opacity(0.45), lineWidth: 1))
+                .frame(width: 11, height: 11)
+        }
+        .padding(.vertical, 1)
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(isTargeted ? tag.color.color.opacity(0.25) : .clear)
+                .padding(.horizontal, -6)
+        )
+        .dropDestination(for: String.self) { paths, _ in
+            paths.reduce(false) { assigned, path in dataStore.addTag(tag, toRepositoryAt: path) || assigned }
+        } isTargeted: { isTargeted = $0 }
+        .help("Drop repositories here to tag them with “\(tag.name)”")
+        .contextMenu {
+            Button("Edit Tag…", systemImage: "pencil") { isEditing = true }
+            Divider()
+            Button("Delete Tag", systemImage: "trash", role: .destructive) {
+                if dataStore.usageCount(of: tag) > 0 {
+                    isConfirmingDelete = true
+                } else {
+                    dataStore.deleteTag(tag)
+                }
+            }
+        }
+        .popover(isPresented: $isEditing, arrowEdge: .trailing) {
+            TagEditorView(tag: tag)
+        }
+        .confirmationDialog("Delete “\(tag.name)”?", isPresented: $isConfirmingDelete) {
+            Button("Delete", role: .destructive) { dataStore.deleteTag(tag) }
+        } message: {
+            Text("The tag is removed from all repositories.")
+        }
+    }
+}
+
+/// "New Tag…" below the tags, like "Add Folder…" below the locations.
+private struct NewTagButton: View {
+    @State private var isCreating = false
+
+    var body: some View {
+        Button {
+            isCreating = true
+        } label: {
+            Label("New Tag…", systemImage: "plus.circle")
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(.secondary)
+        .popover(isPresented: $isCreating, arrowEdge: .trailing) {
+            TagEditorView()
         }
     }
 }

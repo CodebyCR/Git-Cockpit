@@ -94,28 +94,52 @@ public struct SearchResults: Sendable {
     public var cards: [Card] = []
     /// Projects whose notes contain the query.
     public var notes: [RepositoryWrapper] = []
+    /// Tags whose name contains the query; their projects are part of `projects`.
+    public var tags: [Tag] = []
 
-    public var isEmpty: Bool { projects.isEmpty && cards.isEmpty && notes.isEmpty }
+    public var isEmpty: Bool { projects.isEmpty && cards.isEmpty && notes.isEmpty && tags.isEmpty }
 
     public init() {}
 }
 
 extension CockpitStore {
-    /// Case-insensitive search over project names, paths, GitHub names, card titles/bodies and notes.
+    /// Case-insensitive search over project names, paths, GitHub names, tags, card titles/bodies and notes.
+    /// A query starting with `#` searches tags only: `#swift` finds the tags starting with "swift"
+    /// and the projects that carry them.
     public func search(_ query: String, limit: Int = 50) throws -> SearchResults {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        var trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tagsOnly = trimmed.hasPrefix("#")
+        if tagsOnly { trimmed = String(trimmed.dropFirst()).trimmingCharacters(in: .whitespaces) }
         guard !trimmed.isEmpty else { return SearchResults() }
-        let pattern = "%" + trimmed
+        let escaped = trimmed
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "%", with: "\\%")
-            .replacingOccurrences(of: "_", with: "\\_") + "%"
+            .replacingOccurrences(of: "_", with: "\\_")
+        let pattern = "%" + escaped + "%"
 
         var results = SearchResults()
-        results.projects = try database.query("""
+        results.tags = try database.query("""
+            SELECT * FROM tag WHERE name LIKE ?1 ESCAPE '\\' ORDER BY name COLLATE NOCASE LIMIT ?2;
+            """, [tagsOnly ? escaped + "%" : pattern, limit]).map(Self.tag)
+        let tagIDs = results.tags.map(\.id)
+        let tagged = tagIDs.isEmpty ? [] : try database.query("""
+            SELECT DISTINCT w.* FROM repository_wrapper w
+            JOIN repository_tag rt ON rt.repository_id = w.id
+            WHERE rt.tag_id IN (\(tagIDs.map(String.init).joined(separator: ",")))
+            ORDER BY w.name COLLATE NOCASE LIMIT ?1;
+            """, [limit]).map(Self.repository)
+        if tagsOnly {
+            results.projects = tagged
+            return results
+        }
+
+        let named = try database.query("""
             SELECT * FROM repository_wrapper
             WHERE name LIKE ?1 ESCAPE '\\' OR local_path LIKE ?1 ESCAPE '\\' OR github_full_name LIKE ?1 ESCAPE '\\'
             ORDER BY name COLLATE NOCASE LIMIT ?2;
             """, [pattern, limit]).map(Self.repository)
+        let namedIDs = Set(named.map(\.id))
+        results.projects = named + tagged.filter { !namedIDs.contains($0.id) }
         results.cards = try database.query("""
             SELECT * FROM card WHERE title LIKE ?1 ESCAPE '\\' OR body LIKE ?1 ESCAPE '\\'
             ORDER BY updated_at DESC LIMIT ?2;

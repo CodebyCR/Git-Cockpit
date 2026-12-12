@@ -84,8 +84,12 @@ struct TagStrip: View {
             }
             if tags.count > limit {
                 Text("+\(tags.count - limit)")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Color.primary.opacity(0.7))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color.primary.opacity(0.08), in: Capsule())
+                    .help(tags.dropFirst(limit).map(\.name).joined(separator: ", "))
             }
         }
     }
@@ -174,7 +178,8 @@ struct SingleRepositoryView: View {
             }
         }
         .padding(14)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        // Fill the grid row, so cards with and without tags line up.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .glassSurface(isHighlighted: isHovered, isSelected: isSelected)
         .scaleEffect(isHovered ? 1.012 : 1)
         .offset(y: isHovered ? -1 : 0)

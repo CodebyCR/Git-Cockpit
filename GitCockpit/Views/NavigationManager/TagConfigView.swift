@@ -25,7 +25,8 @@ struct TagConfigView: View {
     private var dataStore
 
     @State private var newTagName = ""
-    @State private var newTagColor: Color = .random()
+    @State private var newTagColor: Color = TagPalette.colors[6].color
+    @State private var editingTag: TagModel?
     @State private var shake = 0
     @State private var hint: LocalizedStringKey?
 
@@ -61,12 +62,26 @@ struct TagConfigView: View {
                         Text(count == 1 ? String(localized: "1 repository") : String(localized: "\(count) repositories"))
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
+                        Button {
+                            editingTag = tag
+                        } label: {
+                            Image(systemName: "pencil")
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Edit tag")
+                        .popover(isPresented: Binding(
+                            get: { editingTag?.id == tag.id },
+                            set: { if !$0 { editingTag = nil } }
+                        )) {
+                            TagEditorView(tag: tag)
+                        }
                         DeleteTagView(tagToDelete: tag)
                     }
                 }
             }
         }
         .formStyle(.grouped)
+        .onAppear { newTagColor = TagPalette.next(avoiding: dataStore.tags).color }
     }
 
     private func createTag() {
@@ -75,7 +90,7 @@ struct TagConfigView: View {
 
         if dataStore.createTag(name: name, color: newTagColor) {
             newTagName = ""
-            newTagColor = .random()
+            newTagColor = TagPalette.next(avoiding: dataStore.tags).color
             hint = nil
         } else {
             hint = "A tag with this name already exists."

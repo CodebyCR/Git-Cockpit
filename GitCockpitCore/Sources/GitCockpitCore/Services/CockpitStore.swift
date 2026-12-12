@@ -87,6 +87,25 @@ public final class CockpitStore: @unchecked Sendable {
         return Tag(id: database.lastInsertRowID, name: trimmed, red: red, green: green, blue: blue)
     }
 
+    /// Renames and/or recolors a tag. Names stay unique (case-insensitive).
+    @discardableResult
+    public func updateTag(id: Int64, name: String, red: Double, green: Double, blue: Double) throws -> Tag {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw CockpitError.invalidInput("Tag name must not be empty.") }
+        guard try database.query(
+            "SELECT 1 FROM tag WHERE name = ? COLLATE NOCASE AND id != ?;", [trimmed, id]
+        ).isEmpty else {
+            throw CockpitError.duplicate("tag '\(trimmed)'")
+        }
+        guard try database.run(
+            "UPDATE tag SET name = ?, red = ?, green = ?, blue = ? WHERE id = ?;",
+            [trimmed, red, green, blue, id]
+        ) > 0 else {
+            throw CockpitError.notFound("tag \(id)")
+        }
+        return Tag(id: id, name: trimmed, red: red, green: green, blue: blue)
+    }
+
     public func deleteTag(id: Int64) throws {
         try database.run("DELETE FROM tag WHERE id = ?;", [id])
     }
@@ -367,7 +386,7 @@ public final class CockpitStore: @unchecked Sendable {
         try database.run("DELETE FROM repository_wrapper WHERE id = ?;", [source.id])
     }
 
-    private static func tag(_ row: SQLiteRow) -> Tag {
+    static func tag(_ row: SQLiteRow) -> Tag {
         Tag(
             id: row.int64("id")!,
             name: row.string("name")!,
