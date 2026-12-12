@@ -6,7 +6,6 @@
 //
 
 import GitCockpitCore
-import MarkdownUI
 import SwiftUI
 
 struct RepoInspectorView: View {
@@ -183,11 +182,8 @@ private struct RepositoryDetails: View {
     private var readMeSection: some View {
         InspectorSection("README") {
             if let readMe {
-                Markdown(readMe)
-                    .markdownTheme(.inspector)
-                    .textSelection(.enabled)
+                ReadmeWebView(markdown: readMe, baseDirectory: URL(fileURLWithPath: repository.pathToRoot))
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .clipped()
             } else if isReadMeLoaded {
                 Text("This repository has no README.md.")
                     .foregroundStyle(.secondary)
@@ -337,13 +333,5 @@ struct InspectorSection<Content: View>: View {
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-private extension Theme {
-    /// GitHub look, scaled down for the narrow inspector and without its opaque page background.
-    @MainActor static let inspector = Theme.gitHub.text {
-        ForegroundColor(.primary)
-        FontSize(13)
     }
 }

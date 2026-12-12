@@ -23,6 +23,7 @@
 		8E181F392B645B71000229C5 /* GlobalGitConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E181F382B645B71000229C5 /* GlobalGitConfig.swift */; };
 		8E181F3B2B645F8A000229C5 /* GitConfigView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E181F3A2B645F8A000229C5 /* GitConfigView.swift */; };
 		8E18AEEE2B77A27B0070C3ED /* RepoInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E18AEED2B77A27B0070C3ED /* RepoInspectorView.swift */; };
+		D7E8F9A0B1C2031425364761 /* ReadmeWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D8E9F0A1B2031425364760 /* ReadmeWebView.swift */; };
 		8E2299442B7DF5F500513007 /* GitChangelog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2299432B7DF5F500513007 /* GitChangelog.swift */; };
 		8E2AFC382A24EBEB00D12539 /* MainRectangleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2AFC372A24EBEB00D12539 /* MainRectangleView.swift */; };
 		8E2B14EB2BE6A842004FC9E6 /* ColorExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2B14EA2BE6A842004FC9E6 /* ColorExtension.swift */; };
@@ -112,6 +113,7 @@
 		8E181F382B645B71000229C5 /* GlobalGitConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalGitConfig.swift; sourceTree = "<group>"; };
 		8E181F3A2B645F8A000229C5 /* GitConfigView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GitConfigView.swift; sourceTree = "<group>"; };
 		8E18AEED2B77A27B0070C3ED /* RepoInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepoInspectorView.swift; sourceTree = "<group>"; };
+		C7D8E9F0A1B2031425364760 /* ReadmeWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadmeWebView.swift; sourceTree = "<group>"; };
 		8E2299432B7DF5F500513007 /* GitChangelog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitChangelog.swift; sourceTree = "<group>"; };
 		8E2AFC372A24EBEB00D12539 /* MainRectangleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainRectangleView.swift; sourceTree = "<group>"; };
 		8E2B14EA2BE6A842004FC9E6 /* ColorExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorExtension.swift; sourceTree = "<group>"; };
@@ -463,6 +465,7 @@
 				8E2AFC362A24EBBD00D12539 /* MainWindow */,
 				8EAD4F742B0697AF00B18E2B /* EmptyListView.swift */,
 				8E18AEED2B77A27B0070C3ED /* RepoInspectorView.swift */,
+				C7D8E9F0A1B2031425364760 /* ReadmeWebView.swift */,
 				8E2B15032BE6AE65004FC9E6 /* MultiRepositoryView.swift */,
 				62745AD8A98D41BDADC4DA7B /* GlobalSearchView.swift */,
 				E1F2A3B4C5D6E7F801234567 /* CockpitTheme.swift */,
@@ -728,6 +731,7 @@
 				8E8DC4BC2AE50D31002D2C5A /* GitRepoHandler.swift in Sources */,
 				8E181F392B645B71000229C5 /* GlobalGitConfig.swift in Sources */,
 				8E18AEEE2B77A27B0070C3ED /* RepoInspectorView.swift in Sources */,
+				D7E8F9A0B1C2031425364761 /* ReadmeWebView.swift in Sources */,
 				8E2B15022BE6AD98004FC9E6 /* SingleTagView.swift in Sources */,
 				B7C8D9E0F1A2031425364759 /* TagEditorView.swift in Sources */,
 				8E5BAB0A2AFFAEC000DA6350 /* SplashScreenView.swift in Sources */,

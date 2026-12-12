@@ -1,0 +1,62 @@
+/* README rendering in the Git Cockpit inspector: GitHub-like, follows light/dark mode. */
+:root {
+  color-scheme: light dark;
+  --fg: #1f2328; --muted: #59636e; --border: rgba(31, 35, 40, 0.15);
+  --code-bg: rgba(129, 139, 152, 0.12); --pre-bg: rgba(246, 248, 250, 0.85);
+  --link: #0969da; --row: rgba(129, 139, 152, 0.06);
+  --note: #0969da; --tip: #1a7f37; --important: #8250df; --warning: #9a6700; --caution: #cf222e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #e6edf3; --muted: #9198a1; --border: rgba(240, 246, 252, 0.14);
+    --code-bg: rgba(101, 108, 118, 0.25); --pre-bg: rgba(22, 27, 34, 0.75);
+    --link: #4493f8; --row: rgba(240, 246, 252, 0.04);
+    --note: #4493f8; --tip: #3fb950; --important: #ab7df8; --warning: #d29922; --caution: #f85149;
+  }
+}
+html, body { margin: 0; padding: 0; background: transparent; }
+body {
+  font: 13px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  color: var(--fg); overflow-wrap: break-word; -webkit-font-smoothing: antialiased;
+}
+article > :first-child { margin-top: 0 !important; }
+article > :last-child { margin-bottom: 0 !important; }
+h1, h2, h3, h4, h5, h6 { font-family: -apple-system, "SF Pro Rounded", sans-serif; line-height: 1.25; margin: 1.4em 0 0.6em; font-weight: 650; }
+h1 { font-size: 1.75em; padding-bottom: 0.3em; border-bottom: 1px solid var(--border); }
+h2 { font-size: 1.4em; padding-bottom: 0.25em; border-bottom: 1px solid var(--border); }
+h3 { font-size: 1.18em; } h4 { font-size: 1em; } h5, h6 { font-size: 0.9em; color: var(--muted); }
+p, ul, ol, table, pre, blockquote, details, .alert { margin: 0 0 0.9em; }
+a { color: var(--link); text-decoration: none; } a:hover { text-decoration: underline; }
+img { max-width: 100%; height: auto; vertical-align: middle; border-radius: 4px; }
+a img, p img + img, a + a img { margin: 1px 2px; }
+[align="center"] { text-align: center; } [align="right"] { text-align: right; }
+img[align="right"] { float: right; margin-left: 12px; } img[align="left"] { float: left; margin-right: 12px; }
+hr { border: 0; height: 1px; background: var(--border); margin: 1.4em 0; }
+ul, ol { padding-left: 1.6em; } li + li { margin-top: 0.2em; }
+li.task-list-item, ul:has(> li > input[type=checkbox]) { list-style: none; }
+ul:has(> li > input[type=checkbox]) { padding-left: 0.4em; }
+input[type=checkbox] { margin: 0 0.45em 0 0; vertical-align: middle; }
+blockquote { padding: 0 1em; color: var(--muted); border-left: 3px solid var(--border); }
+code, kbd, pre, samp { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 0.88em; }
+:not(pre) > code { background: var(--code-bg); padding: 0.15em 0.4em; border-radius: 5px; }
+kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; padding: 0.05em 0.4em; }
+pre { position: relative; background: var(--pre-bg); border: 1px solid var(--border); border-radius: 10px; overflow: auto; }
+pre > code, pre code.hljs { display: block; padding: 12px 14px; background: transparent !important; line-height: 1.5; white-space: pre; }
+pre .lang { position: absolute; top: 6px; right: 10px; font: 10px -apple-system, sans-serif; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--muted); transition: opacity 0.15s; pointer-events: none; }
+pre .copy { position: absolute; top: 6px; right: 8px; opacity: 0; transition: opacity 0.15s; cursor: pointer;
+  font: 11px -apple-system, sans-serif; color: var(--fg); background: var(--code-bg); border: 1px solid var(--border);
+  border-radius: 6px; padding: 2px 8px; backdrop-filter: blur(6px); }
+pre:hover .copy { opacity: 1; } pre:hover .lang { opacity: 0; }
+pre.has-lang > code { padding-top: 26px; }
+table { border-collapse: collapse; display: block; overflow: auto; max-width: 100%; }
+th, td { border: 1px solid var(--border); padding: 5px 10px; } th { font-weight: 600; }
+tr:nth-child(2n) td { background: var(--row); }
+details { border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; }
+details[open] > summary { margin-bottom: 0.6em; } summary { cursor: pointer; font-weight: 600; }
+.alert { border-left: 3px solid var(--accent); padding: 4px 12px; border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--fg); }
+.alert-title { font-weight: 650; color: var(--accent); margin: 2px 0 4px; }
+.alert-note { --accent: var(--note); } .alert-tip { --accent: var(--tip); } .alert-important { --accent: var(--important); }
+.alert-warning { --accent: var(--warning); } .alert-caution { --accent: var(--caution); }
+.footnotes { font-size: 0.9em; color: var(--muted); border-top: 1px solid var(--border); padding-top: 0.6em; }
