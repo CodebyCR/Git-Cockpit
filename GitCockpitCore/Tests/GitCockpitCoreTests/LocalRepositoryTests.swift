@@ -136,6 +136,56 @@ struct LocalRepositoryTests {
         #expect(throws: CockpitError.self) { try store.updateTag(id: 999, name: "Ghost", red: 0, green: 0, blue: 0) }
     }
 
+    @Test func movingARepositoryKeepsItsProject() throws {
+        let path = try makeRepository("old/app", origin: "https://github.com/me/app.git")
+        _ = try store.addLocalRepositories(at: root.appending(path: "old").path)
+        let project = try #require(try store.repository(localPath: path))
+        try store.addCard(repositoryID: project.id, title: "Keep me")
+        try store.setNotes("Notes stay", forRepository: project.id)
+        let target = root.appending(path: "new")
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+
+        let result = try store.moveLocalRepository(at: path, into: target.path)
+
+        #expect(result.newPath == target.appending(path: "app").path)
+        #expect(!FileManager.default.fileExists(atPath: path))
+        #expect(FileManager.default.fileExists(atPath: result.newPath + "/.git/config"))
+        let moved = try #require(try store.repository(localPath: result.newPath))
+        #expect(moved.id == project.id)
+        #expect(moved.notes == "Notes stay")
+        #expect(try store.cards(repositoryID: moved.id).map(\.title) == ["Keep me"])
+        #expect(try store.repository(localPath: path) == nil)
+        // "new" is not covered by the old location, so the repository becomes one.
+        #expect(result.addedSearchPath == result.newPath)
+        #expect(Set(try store.searchPaths().map(\.path)) == [root.appending(path: "old").path, result.newPath])
+    }
+
+    @Test func movingReplacesALocationThatWasTheRepositoryItself() throws {
+        let path = try makeRepository("solo", origin: nil)
+        _ = try store.addLocalRepositories(at: path)
+        #expect(try store.searchPaths().map(\.path) == [path])
+        let target = root.appending(path: "Projects")
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        try store.addSearchPath(target.path)
+
+        let result = try store.moveLocalRepository(at: path, into: target.path)
+
+        #expect(result.addedSearchPath == nil)
+        #expect(try store.searchPaths().map(\.path) == [target.path])
+    }
+
+    @Test func movingRefusesInvalidTargets() throws {
+        let path = try makeRepository("app", origin: nil)
+        try makeRepository("taken/app", origin: nil)
+        let taken = root.appending(path: "taken").path
+
+        #expect(throws: CockpitError.self) { try store.moveLocalRepository(at: path, into: taken) }
+        #expect(throws: CockpitError.self) { try store.moveLocalRepository(at: path, into: path + "/.git") }
+        #expect(throws: CockpitError.self) { try store.moveLocalRepository(at: path, into: root.path) }
+        #expect(throws: CockpitError.self) { try store.moveLocalRepository(at: taken, into: root.appending(path: "missing").path) }
+        #expect(FileManager.default.fileExists(atPath: path + "/.git/config"))
+    }
+
     @Test func nestedTransactionsRollBackIndependently() throws {
         try store.database.transaction {
             try store.addSearchPath("/kept")

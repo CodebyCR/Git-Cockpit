@@ -85,4 +85,21 @@ struct MCPServerTests {
         #expect(issue.isError)
         #expect(issue.text.contains("not linked to a GitHub repository"))
     }
+
+    @Test func movesARepositoryThroughTheTool() async throws {
+        let root = URL(fileURLWithPath: CockpitStore.canonicalPath(
+            FileManager.default.temporaryDirectory.appending(path: "gitcockpit-mcp-\(UUID().uuidString)").path
+        ))
+        let repository = root.appending(path: "from/app")
+        try FileManager.default.createDirectory(at: repository.appending(path: ".git"), withIntermediateDirectories: true)
+        try "[core]\n".write(to: repository.appending(path: ".git/config"), atomically: true, encoding: .utf8)
+        try FileManager.default.createDirectory(at: root.appending(path: "to"), withIntermediateDirectories: true)
+        _ = try await callTool("add_repository", #"{"path":"\#(repository.path)"}"#)
+
+        let result = try await callTool("move_repository", #"{"project":"app","folder":"\#(root.path)/to"}"#)
+
+        #expect(!result.isError)
+        #expect(result.text.contains("to/app"))
+        #expect(FileManager.default.fileExists(atPath: root.appending(path: "to/app/.git/config").path))
+    }
 }

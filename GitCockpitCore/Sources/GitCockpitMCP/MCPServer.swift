@@ -267,9 +267,30 @@ public final class MCPServer {
                 projects: result.repositories.map { ProjectSummary($0, counts: counts[$0.id] ?? [:]) }
             ))
 
+        case "move_repository":
+            return try moveRepository(arguments)
+
         default:
             throw CockpitError.invalidInput("Unknown tool \(name)")
         }
+    }
+
+    /// `move_repository`: `project` is an id, a name or a local path.
+    private func moveRepository(_ arguments: Arguments) throws -> String {
+        let reference = try arguments.requiredString("project")
+        let expanded = (reference as NSString).expandingTildeInPath
+        let path = FileManager.default.fileExists(atPath: expanded)
+            ? expanded
+            : try store.findRepository(reference).localPath
+        guard let path else { throw CockpitError.invalidInput("Project '\(reference)' has no local clone.") }
+        let result = try store.moveLocalRepository(at: path, into: try arguments.requiredString("folder"))
+        let counts = try store.cardCounts()
+        return try encode(MoveOutput(
+            oldPath: result.oldPath,
+            newPath: result.newPath,
+            addedLocation: result.addedSearchPath,
+            project: ProjectSummary(result.repository, counts: counts[result.repository.id] ?? [:])
+        ))
     }
 
     // MARK: - Helpers
@@ -381,6 +402,13 @@ struct NoteMatch: Encodable {
 struct AddOutput: Encodable {
     let addedLocation: String?
     let projects: [ProjectSummary]
+}
+
+struct MoveOutput: Encodable {
+    let oldPath: String
+    let newPath: String
+    let addedLocation: String?
+    let project: ProjectSummary
 }
 
 
@@ -499,6 +527,20 @@ extension MCPServer {
                 """,
             properties: ["path": ["type": "string", "description": "Absolute path (~ allowed)."]],
             required: ["path"]
+        ),
+        Tool(
+            name: "move_repository",
+            title: "Move repository",
+            description: """
+                Moves a local clone on disk into another folder (keeping its folder name). The project's board, \
+                notes and tags follow it. If no location covers the new place, the repository becomes a location. \
+                Fails if the destination already exists.
+                """,
+            properties: [
+                "project": ["type": "string", "description": "Project id, name or local path (~ allowed)."],
+                "folder": ["type": "string", "description": "Destination folder (~ allowed). Must exist."]
+            ],
+            required: ["project", "folder"]
         ),
         Tool(
             name: "project_stats",

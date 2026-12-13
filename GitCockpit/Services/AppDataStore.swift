@@ -7,6 +7,7 @@
 //  so the MCP server sees and edits the same data.
 //
 
+import AppKit
 import Foundation
 import GitCockpitCore
 import Observation
@@ -227,6 +228,47 @@ final class AppDataStore {
             // Drop empty projects of clones that are gone or now filtered out (e.g. dependency checkouts).
             try store.pruneUnusedLocalRepositories(keeping: Set(repositories.map(\.pathToRoot)))
         }
+    }
+
+    /// Repository paths currently being moved (a move across volumes copies and can take a while).
+    private(set) var movingPaths: Set<String> = []
+
+    /// Moves the clone into `folder`; its project (board, notes, tags) follows it.
+    /// The file operation runs off the main actor.
+    func moveRepository(_ repository: RepositoryModel, into folder: String) async {
+        let path = repository.pathToRoot
+        guard !movingPaths.contains(path) else { return }
+        movingPaths.insert(path)
+        defer { movingPaths.remove(path) }
+
+        let store = store
+        do {
+            let result = try await Task.detached {
+                try store.moveLocalRepository(at: path, into: folder)
+            }.value
+            insights[result.newPath] = insights.removeValue(forKey: path)
+            errorMessage = nil
+        } catch {
+            errorMessage = String(localized: "Moving \(repository.displayName) failed: \(error.localizedDescription)")
+        }
+        // Picks up a new location and rescans; the watcher would notice too, but later.
+        reload()
+        await refreshRepositories()
+    }
+
+    /// Asks for a destination folder and moves the repository there.
+    func chooseDestinationAndMove(_ repository: RepositoryModel) {
+        let panel = NSOpenPanel()
+        panel.title = String(localized: "Move \(repository.displayName)")
+        panel.message = String(localized: "Choose the folder to move the repository into.")
+        panel.prompt = String(localized: "Move Here")
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = URL(fileURLWithPath: repository.pathToRoot).deletingLastPathComponent()
+        guard panel.runModal() == .OK, let folder = panel.url?.path else { return }
+        Task { await moveRepository(repository, into: folder) }
     }
 
     func repositories(inSearchPath path: String) -> [RepositoryModel] {

@@ -39,6 +39,7 @@ COMMANDS
   add <path>...                       Add a repository or a folder with repositories
   clone <url|owner/repo> [--into <folder>]
                                       git clone, then add the new repository
+  move <path|project> <folder>        Move a repository into a folder; board, notes and tags follow
   duplicates [--json] [--no-git]      Repositories cloned more than once and the state of each clone
   search <query> [--json]             Search projects, tags, cards and notes (#tag: tags only)
   stats [<path|project>] [--json] [--history]
@@ -112,6 +113,20 @@ do {
             let remote = project.githubFullName.map { "  (\($0))" } ?? ""
             print("  ✓ \(project.name)\(remote)  \(tildePath(project.localPath ?? ""))")
         }
+    }
+}
+
+@MainActor func move(_ reference: String, into folder: String) throws {
+    let expanded = (reference as NSString).expandingTildeInPath
+    let path = FileManager.default.fileExists(atPath: expanded)
+        ? expanded
+        : try store.findRepository(reference).localPath
+    guard let path else { fail("'\(reference)' has no local clone") }
+
+    let result = try store.moveLocalRepository(at: path, into: folder)
+    print("Moved \(tildePath(result.oldPath)) → \(tildePath(result.newPath))")
+    if let location = result.addedSearchPath {
+        print("Added location \(tildePath(location))")
     }
 }
 
@@ -297,6 +312,9 @@ do {
         let folder = takeOption("--into") ?? FileManager.default.currentDirectoryPath
         guard let reference = arguments.first else { fail("clone needs a URL or owner/repo", code: 64) }
         try clone(reference, into: folder)
+    case "move", "mv":
+        guard arguments.count == 2 else { fail("move needs a repository and a destination folder", code: 64) }
+        try move(arguments[0], into: arguments[1])
     case "duplicates", "dupes":
         let json = takeFlag("--json")
         let readGit = !takeFlag("--no-git")
