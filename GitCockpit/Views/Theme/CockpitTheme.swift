@@ -42,13 +42,9 @@ extension View {
 
 private struct TranslucentWindow: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(macOS 15, *) {
-            content
-                .containerBackground(.thickMaterial, for: .window)
-                .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
-        } else {
-            content.background(.thickMaterial)
-        }
+        content
+            .containerBackground(.thickMaterial, for: .window)
+            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
     }
 }
 
@@ -81,13 +77,8 @@ struct PageHeader: View {
 
 extension View {
     /// The page shows its own large header, so the toolbar keeps only its controls.
-    @ViewBuilder
     func hiddenToolbarTitle() -> some View {
-        if #available(macOS 15, *) {
-            toolbar(removing: .title)
-        } else {
-            self
-        }
+        toolbar(removing: .title)
     }
 }
 
@@ -144,40 +135,44 @@ private struct GlassSurface: ViewModifier {
         let dark = colorScheme == .dark
         content
             .background {
-                shape
-                    .fill(fill(dark: dark))
-                    .overlay {
-                        if isSelected { shape.fill(Color.accentColor.opacity(dark ? 0.16 : 0.08)) }
-                    }
-                    .overlay {
+                ZStack {
+                    // The shadow sits on a plain shape: SwiftUI can draw it from the outline alone.
+                    shape
+                        .fill(fill(dark: dark))
+                        .shadow(
+                            color: .black.opacity(isHighlighted ? (dark ? 0.35 : 0.12) : (dark ? 0.18 : 0.04)),
+                            radius: isHighlighted ? 14 : 4,
+                            y: isHighlighted ? 6 : 1
+                        )
+                    // Sheen and gradient rim are rendered together on the GPU. As separate gradient
+                    // shapes, Core Animation rasterized them on the CPU for every card scrolled in.
+                    ZStack {
+                        if isSelected {
+                            shape.fill(Color.accentColor.opacity(dark ? 0.16 : 0.08))
+                        }
                         shape.fill(LinearGradient(
                             colors: [.white.opacity(dark ? 0.07 : 0.55), .clear],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         ))
+                        if isSelected {
+                            shape.strokeBorder(Color.accentColor, lineWidth: 2)
+                        } else {
+                            shape.strokeBorder(
+                                LinearGradient(
+                                    colors: dark
+                                        ? [.white.opacity(isHighlighted ? 0.32 : 0.18), .white.opacity(0.04)]
+                                        : [.white.opacity(0.9), .black.opacity(isHighlighted ? 0.14 : 0.07)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 1
+                            )
+                        }
                     }
-            }
-            .overlay {
-                if isSelected {
-                    shape.strokeBorder(Color.accentColor, lineWidth: 2)
-                } else {
-                    shape.strokeBorder(
-                        LinearGradient(
-                            colors: dark
-                                ? [.white.opacity(isHighlighted ? 0.32 : 0.18), .white.opacity(0.04)]
-                                : [.white.opacity(0.9), .black.opacity(isHighlighted ? 0.14 : 0.07)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 1
-                    )
+                    .drawingGroup()
                 }
             }
-            .shadow(
-                color: .black.opacity(isHighlighted ? (dark ? 0.35 : 0.12) : (dark ? 0.18 : 0.04)),
-                radius: isHighlighted ? 14 : 4,
-                y: isHighlighted ? 6 : 1
-            )
     }
 
     private func fill(dark: Bool) -> Color {
@@ -240,22 +235,24 @@ extension ButtonStyle where Self == PillButtonStyle {
 
 extension View {
     /// Fades and scales the view in the first time it appears (respects Reduce Motion).
-    func appearEffect(delay: Double = 0) -> some View {
-        modifier(AppearEffect(delay: delay))
+    func appearEffect(delay: Double = 0, isEnabled: Bool = true) -> some View {
+        modifier(AppearEffect(delay: delay, isEnabled: isEnabled))
     }
 }
 
 private struct AppearEffect: ViewModifier {
     let delay: Double
+    var isEnabled = true
     @State private var isVisible = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
+        let shown = isVisible || reduceMotion || !isEnabled
         content
-            .opacity(isVisible || reduceMotion ? 1 : 0)
-            .scaleEffect(isVisible || reduceMotion ? 1 : 0.95)
+            .opacity(shown ? 1 : 0)
+            .scaleEffect(shown ? 1 : 0.95)
             .onAppear {
-                guard !isVisible else { return }
+                guard isEnabled, !isVisible else { return }
                 withAnimation(CockpitTheme.Motion.spring.delay(delay)) { isVisible = true }
             }
     }

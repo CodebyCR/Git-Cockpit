@@ -1,88 +1,52 @@
-////
-////  GitConfigModelTests.swift
-////  Git CockpitTests
-////
-////  Created by Christoph Rohde on 07.03.24.
-////
 //
-// @testable import Git_Cockpit
-// import XCTest
+//  GitConfigModelTests.swift
+//  Git CockpitTests
 //
-// final class GitConfigModelTests: XCTestCase {
-//    // MARK: Given
+//  Created by Christoph Rohde on 07.03.24.
 //
-//    private let demoGitConfigFile: String = """
-//    [remote "origin"]
-//        url = https://github.com/user/test-repo.git
-//
-//    [branch "master"]
-//        merge = refs/heads/main
-//        remote = origin
-//    """
-//
-//    func testSuccessfulInit() {}
-//
-//    func testFailingInit() {}
-//
-//    func testSuccessfulInitWithFile() {}
-//
-//    func testPerformanceExample() throws {
-//        // This is an example of a performance test case.
-//        self.measure {
-//            // Put the code you want to measure the time of here.
-//        }
-//    }
-// }
 
+import Foundation
 @testable import Git_Cockpit
-import XCTest
+import Testing
 
-class GitConfigTests: XCTestCase {
-    var gitConfig: GitConfig!
+@Suite("Git config parser")
+struct GitConfigSuite {
+    private let config: GitConfig
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
-        // Vorbereitung der Testdaten
-        let testBundle = Bundle(for: type(of: self))
-        guard let path = testBundle.path(forResource: "test_gitconfig", ofType: "txt") else {
-            XCTFail("Test data not found")
-            return
-        }
-        print("Path of TestResources: \(path)")
-        gitConfig = GitConfig(atPath: path)
+    init() throws {
+        let path = try #require(Bundle(for: BundleToken.self).path(forResource: "test_gitconfig", ofType: "txt"))
+        config = try #require(GitConfig(atPath: path))
     }
 
-    override func tearDownWithError() throws {
-        gitConfig = nil
-        try super.tearDownWithError()
+    @Test("Parses every section")
+    func sections() {
+        #expect(Set(config.getContent().keys) == ["core", #"remote "origin""#, "user"])
     }
 
-    func testInitialization() throws {
-        XCTAssertNotNil(gitConfig, "GitConfig should be initialized")
+    @Test("Reads the origin URL")
+    func originURL() {
+        let url: URL? = config.getOriginURL()
+        #expect(url?.absoluteString == "https://github.com/example/repo.git")
     }
 
-    func testParsing() throws {
-        XCTAssertNotNil(gitConfig.getContent(), "Content should be parsed")
-        XCTAssertEqual(gitConfig.getContent().count, 2, "There should be two sections")
+    @Test("Reads values of a section")
+    func values() {
+        #expect(config.getValue(forKey: "core")?["repositoryformatversion"] == "0")
+        #expect(config.getValue(forKey: "user")?["name"] == "John Doe")
+        #expect(config.getValue(forKey: "missing") == nil)
     }
 
-    func testGetOriginURL() throws {
-        let givenURL = gitConfig.getOriginURL()?.absoluteString
-        let expectedURL = "https://github.com/example/repo.git"
-        XCTAssertEqual(givenURL, expectedURL, "Incorrect origin URL")
-    }
+    @Test("Values may contain an equals sign")
+    func valuesWithEqualsSign() throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "gitconfig-\(UUID().uuidString)")
+        try "[alias]\n    lg = log --format=%h\n    st = status\n".write(to: file, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: file) }
 
-    func testGetRepoRootPath() throws {
-        let givenRepoRootPath = gitConfig.getRepoRootPath().absoluteString
-        let expectedRepoRootPath = "file:///path/to/repo/"
-        XCTAssertEqual(givenRepoRootPath, expectedRepoRootPath, "Incorrect repo root path")
+        let config = try #require(GitConfig(atPath: file.path))
+        #expect(config.getValue(forKey: "alias")?["st"] == "status")
+        #expect(config.getValue(forKey: "alias")?["lg"] == "log --format=%h")
     }
-
-    func testGetValueForKey() throws {
-        let keyValue = gitConfig.getValue(forKey: "core")
-        XCTAssertNotNil(keyValue, "Value for key 'core' should exist")
-        XCTAssertEqual(keyValue?["repositoryformatversion"], "0", "Incorrect value for key 'repositoryformatversion'")
-    }
-
-    // Weitere Tests können hier hinzugefügt werden, je nach Bedarf
 }
+
+/// Finds the test bundle (and its resources) from a class inside it.
+private final class BundleToken {}

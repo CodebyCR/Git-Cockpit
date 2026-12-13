@@ -8,7 +8,7 @@ import AppKit
 import Foundation
 
 /// A local git repository, read from disk on every scan (not persisted).
-struct RepositoryModel: Identifiable, Hashable, Sendable {
+nonisolated struct RepositoryModel: Identifiable, Hashable, Sendable {
     let name: String
     let pathToRoot: String
     let gitConfig: GitConfig

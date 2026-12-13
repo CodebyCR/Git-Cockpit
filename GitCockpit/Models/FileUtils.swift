@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct FileUtils {
+nonisolated struct FileUtils {
     private init() {}
 
     static func recursiveFileList(path: String) -> [String] {

@@ -53,5 +53,3 @@ struct CockpitWatcherTests {
         await watcher.stop()
     }
 }
-
-extension CockpitWatcher.Event: Hashable {}

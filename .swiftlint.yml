@@ -1,3 +1,8 @@
+# SwiftLint runs as a build tool plugin (SimplyDanny/SwiftLintPlugins) on every build of the app.
+# Lint findings are reported but never fail the build; compiler warnings do (warnings as errors).
+lenient: true
+
 excluded:
   - GitCockpitCore/.build
   - "**/.build"
+  - DerivedData

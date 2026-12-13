@@ -8,7 +8,7 @@
 import Foundation
 
 /// A folder that is scanned recursively for local git repositories.
-struct SearchPathModel: Identifiable, Hashable, Codable, Sendable {
+nonisolated struct SearchPathModel: Identifiable, Hashable, Codable, Sendable {
     let path: String
 
     var id: String { path }
@@ -19,9 +19,5 @@ struct SearchPathModel: Identifiable, Hashable, Codable, Sendable {
 
     init(path: String) {
         self.path = path
-    }
-
-    var sidebarRegister: SidebarRegister {
-        SidebarRegister(displayedName: displayName, icon: "folder")
     }
 }

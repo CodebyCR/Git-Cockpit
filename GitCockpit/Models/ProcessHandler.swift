@@ -6,7 +6,7 @@
 
 import Foundation
 
-struct ProcessHandler {
+nonisolated struct ProcessHandler {
     static func execute(task: Process) {
         let pipe = Pipe()
         task.standardOutput = pipe

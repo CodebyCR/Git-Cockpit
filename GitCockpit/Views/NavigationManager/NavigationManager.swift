@@ -100,15 +100,16 @@ struct NavigationManagerView: View {
                 }
 
                 AddPathButtonView()
+                    // Sidebar rows are reused while scrolling and can lose environment objects.
+                    .environment(dataStore)
                     .buttonStyle(.borderless)
                     .foregroundStyle(.secondary)
             }
 
             Section("Tags") {
-                ForEach(dataStore.tags) { tag in
-                    SidebarTagRow(tag: tag)
-                        .badge(dataStore.usageCount(of: tag))
-                        .tag(SidebarSelection.tag(tag.id))
+                if !dataStore.tags.isEmpty {
+                    SidebarTagList(selection: $selection)
+                        .environment(dataStore)
                 }
 
                 NewTagButton()
@@ -156,9 +157,53 @@ struct NavigationManagerView: View {
 
 // MARK: - Tags
 
+/// The tags, most used first, in a box as tall as four rows that scrolls when there are more.
+/// The rows live in their own scroll view, so they select themselves instead of relying on the List.
+private struct SidebarTagList: View {
+    @Binding var selection: SidebarSelection?
+
+    @Environment(AppDataStore.self)
+    private var dataStore
+
+    private static let visibleRows = 4
+    private static let rowHeight: CGFloat = 32
+
+    /// Tags by how many repositories carry them, descending; equal counts alphabetically.
+    private var sortedTags: [(tag: TagModel, count: Int)] {
+        dataStore.tags
+            .map { (tag: $0, count: dataStore.usageCount(of: $0)) }
+            .sorted {
+                $0.count != $1.count
+                    ? $0.count > $1.count
+                    : $0.tag.name.localizedStandardCompare($1.tag.name) == .orderedAscending
+            }
+    }
+
+    var body: some View {
+        let tags = sortedTags
+        ScrollView(.vertical) {
+            LazyVStack(spacing: 0) {
+                ForEach(tags, id: \.tag.id) { entry in
+                    let isSelected = selection == .tag(entry.tag.id)
+                    SidebarTagRow(tag: entry.tag, count: entry.count, isSelected: isSelected)
+                        .frame(height: Self.rowHeight)
+                        .contentShape(Rectangle())
+                        .onTapGesture { selection = .tag(entry.tag.id) }
+                }
+            }
+        }
+        .scrollIndicators(.automatic)
+        .frame(height: Self.rowHeight * CGFloat(min(tags.count, Self.visibleRows)))
+        .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 0))
+        .animation(CockpitTheme.Motion.fast, value: tags.map(\.tag.id))
+    }
+}
+
 /// A tag in the sidebar: color dot and name. Drop repository cards here to tag them.
 private struct SidebarTagRow: View {
     let tag: TagModel
+    let count: Int
+    let isSelected: Bool
 
     @Environment(AppDataStore.self)
     private var dataStore
@@ -168,20 +213,30 @@ private struct SidebarTagRow: View {
     @State private var isTargeted = false
 
     var body: some View {
-        Label {
-            Text(tag.name)
-        } icon: {
-            Circle()
-                .fill(tag.color.color)
-                // A rim keeps very dark or very light tag colors visible on any sidebar background.
-                .overlay(Circle().strokeBorder(Color.primary.opacity(0.45), lineWidth: 1))
-                .frame(width: 11, height: 11)
+        HStack(spacing: 6) {
+            Label {
+                Text(tag.name)
+                    .lineLimit(1)
+            } icon: {
+                Circle()
+                    .fill(tag.color.color)
+                    // A rim keeps very dark or very light tag colors visible on any sidebar background.
+                    .overlay(Circle().strokeBorder(Color.primary.opacity(0.45), lineWidth: 1))
+                    .frame(width: 11, height: 11)
+            }
+            Spacer(minLength: 0)
+            Text(count, format: .number)
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
         }
-        .padding(.vertical, 1)
+        .padding(.leading, 6)
+        .padding(.trailing, 2)
+        .frame(maxHeight: .infinity)
         .background(
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(isTargeted ? tag.color.color.opacity(0.25) : .clear)
-                .padding(.horizontal, -6)
+                .fill(isTargeted ? AnyShapeStyle(tag.color.color.opacity(0.25))
+                    : isSelected ? AnyShapeStyle(.selection) : AnyShapeStyle(.clear))
         )
         .dropDestination(for: String.self) { paths, _ in
             paths.reduce(false) { assigned, path in dataStore.addTag(tag, toRepositoryAt: path) || assigned }

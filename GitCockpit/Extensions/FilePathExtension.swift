@@ -7,7 +7,7 @@
 
 import System
 
-public extension FilePath {
+nonisolated public extension FilePath {
     static func / (firstPart: FilePath, pathPart: FilePath) -> FilePath {
         return firstPart.appending(pathPart.components)
     }

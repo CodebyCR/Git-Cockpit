@@ -46,9 +46,10 @@ struct RepositoryIcon: View {
                 Text(initials)
                     .font(.system(size: size * 0.38, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.15), radius: 1, y: 1)
             }
             .frame(width: size, height: size)
+            // GPU instead of CPU rasterizing of the gradient for each icon scrolled in.
+            .drawingGroup()
             .accessibilityHidden(true)
     }
 }
@@ -177,13 +178,13 @@ struct SingleRepositoryView: View {
         VStack(alignment: .leading, spacing: 10) {
             header
             metadata
-            if !tags.isEmpty {
-                TagStrip(tags: tags)
-            }
+            // Always reserves the tag row: every card has the same height on its own, so the
+            // lazy grid doesn't have to measure a whole row to stretch its cards to one height.
+            TagStrip(tags: tags)
+                .frame(height: 18, alignment: .leading)
         }
         .padding(14)
-        // Fill the grid row, so cards with and without tags line up.
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .glassSurface(isHighlighted: isHovered, isSelected: isSelected)
         .scaleEffect(isHovered ? 1.012 : 1)
         .offset(y: isHovered ? -1 : 0)
@@ -218,18 +219,24 @@ struct SingleRepositoryView: View {
 
             Spacer(minLength: 4)
 
-            Menu {
-                RepositoryActions(repository: repository)
-            } label: {
-                Image(systemName: "ellipsis")
-                    .frame(width: 22, height: 22)
-                    .contentShape(Rectangle())
+            // A Menu is backed by an AppKit control whose symbol is drawn on the CPU. Only the
+            // hovered or selected card gets one; the others keep the space free.
+            ZStack {
+                if isHovered || isSelected {
+                    Menu {
+                        RepositoryActions(repository: repository)
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .frame(width: 22, height: 22)
+                            .contentShape(Rectangle())
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .accessibilityLabel("Actions")
+                }
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .opacity(isHovered || isSelected ? 1 : 0)
-            .accessibilityLabel("Actions")
+            .frame(width: 22, height: 22)
         }
     }
 

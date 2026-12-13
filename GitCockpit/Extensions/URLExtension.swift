@@ -7,7 +7,7 @@
 
 import Foundation
 
-public extension URL {
+nonisolated public extension URL {
     static func / (firstPart: borrowing URL, pathPart: borrowing String) -> URL {
         return firstPart.appendingPathComponent(pathPart)
     }

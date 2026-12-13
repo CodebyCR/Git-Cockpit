@@ -7,7 +7,7 @@
 
 import Foundation
 
-extension FileManager {
+nonisolated extension FileManager {
     func isExistingDirectory(_ path: consuming String) -> Bool {
         var isDirectory: ObjCBool = false
         let saferPath = path.replacingOccurrences(of: "%20", with: " ")

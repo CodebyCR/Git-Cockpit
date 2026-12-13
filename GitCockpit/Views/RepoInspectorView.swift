@@ -196,9 +196,7 @@ private struct RepositoryDetails: View {
     private func loadReadMe() async {
         isReadMeLoaded = false
         let path = repository.pathToRoot
-        readMe = await Task.detached(priority: .utility) {
-            ReadMe(from: path)?.getContent()
-        }.value
+        readMe = await ReadMe.content(at: path)
         isReadMeLoaded = true
     }
 }
@@ -243,9 +241,15 @@ private struct ClonesSection: View {
 
     private func loadStates() async {
         let paths = clones.map(\.pathToRoot)
-        states = await Task.detached(priority: .utility) {
-            Dictionary(uniqueKeysWithValues: paths.map { ($0, GitStatus.read(at: $0)) })
-        }.value
+        states = await Self.readStates(at: paths)
+    }
+}
+
+extension ClonesSection {
+    /// Runs `git status` for every clone off the main actor.
+    @concurrent
+    nonisolated static func readStates(at paths: [String]) async -> [String: GitStatus] {
+        Dictionary(uniqueKeysWithValues: paths.map { ($0, GitStatus.read(at: $0)) })
     }
 }
 

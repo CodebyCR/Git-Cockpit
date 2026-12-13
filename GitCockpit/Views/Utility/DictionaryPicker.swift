@@ -7,13 +7,11 @@
 
 import SwiftUI
 
-@MainActor
 struct DirectoryPicker {
     func chosePath(withDialogTitle dialogTitle: String = String(localized: "Choose a Directory")) -> String? {
         let dialog = NSOpenPanel()
 
         dialog.title = dialogTitle
-        dialog.showsResizeIndicator = true
         dialog.showsHiddenFiles = false
         dialog.allowsMultipleSelection = false
         dialog.canChooseDirectories = true

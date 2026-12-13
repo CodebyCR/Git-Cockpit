@@ -8,9 +8,11 @@
 import Foundation
 import GitCockpitCore
 
-enum GitRepoHandler {
+nonisolated enum GitRepoHandler {
     /// Finds all git repositories below the search paths (see `RepositoryScanner` for what is skipped).
-    static func getGitRepositories(from searchPaths: [SearchPathModel]) -> [RepositoryModel] {
+    /// `@concurrent`: walks the folders on the concurrent pool, never on the caller's (main) actor.
+    @concurrent
+    static func getGitRepositories(from searchPaths: [SearchPathModel]) async -> [RepositoryModel] {
         var roots = Set<String>()
         for searchPath in searchPaths {
             roots.formUnion(RepositoryScanner.repositoryRoots(below: URL(fileURLWithPath: searchPath.path)))

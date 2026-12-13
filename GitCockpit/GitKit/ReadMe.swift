@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct ReadMe {
+nonisolated struct ReadMe {
     let pathToReadMe: URL
 
     init?(from rootPath: String) {
@@ -17,6 +17,12 @@ struct ReadMe {
         }
 
         self.pathToReadMe = readMeURL
+    }
+
+    /// README text of the repository at `rootPath`, read on the concurrent pool.
+    @concurrent
+    static func content(at rootPath: String) async -> String? {
+        ReadMe(from: rootPath)?.getContent()
     }
 
     /// Return the content of the ReadMe file as String.
