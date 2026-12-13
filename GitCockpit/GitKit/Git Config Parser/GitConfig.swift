@@ -1,20 +1,18 @@
 import Foundation
-import SwiftData
 
 enum GitConfigError: Error {
     case fileNotFound, parsing
 }
 
-@Model
-class GitConfig {
+final class GitConfig: Sendable {
     let repoRootPath: URL
     let path: String
-    private var configDictionary: [String: [String: String]] = [:]
+    private let configDictionary: [String: [String: String]]
 
     init?(atPath path: String) {
         self.path = path
         self.repoRootPath = URL(string: path)!.deletingLastPathComponent().deletingLastPathComponent()
-        parseData()
+        self.configDictionary = Self.parseData(atPath: path)
     }
 
     // MARK: STATIC
@@ -97,7 +95,7 @@ class GitConfig {
 
     // MARK: PRIVATE
 
-    private func readFile(atPath path: String) -> String? {
+    private static func readFile(atPath path: String) -> String? {
         do {
             let contents = try String(contentsOfFile: path, encoding: .utf8)
             return contents
@@ -107,7 +105,8 @@ class GitConfig {
         }
     }
 
-    private func parseData() {
+    private static func parseData(atPath path: String) -> [String: [String: String]] {
+        var configDictionary: [String: [String: String]] = [:]
         var currentSection: String?
 
         if let configData = readFile(atPath: path) {
@@ -115,24 +114,25 @@ class GitConfig {
                 if line.hasPrefix("["), line.hasSuffix("]") {
                     currentSection = parseSectionHeader(line)
                     configDictionary[currentSection!] = [:]
-                } else if let section = currentSection {
-                    parseKeyValue(line, inSection: section)
+                } else if let section = currentSection,
+                          let (key, value) = parseKeyValue(line) {
+                    configDictionary[section]![key] = value
                 }
             }
         }
+        return configDictionary
     }
 
-    private func parseSectionHeader(_ line: String) -> String {
+    private static func parseSectionHeader(_ line: String) -> String {
         let section = line.trimmingCharacters(in: .whitespaces)
         return String(section.dropFirst().dropLast())
     }
 
-    private func parseKeyValue(_ line: String, inSection section: String) {
+    private static func parseKeyValue(_ line: String) -> (String, String)? {
         let components = line.components(separatedBy: "=")
-        if components.count == 2 {
-            let key = components[0].trimmingCharacters(in: .whitespaces)
-            let value = components[1].trimmingCharacters(in: .whitespaces)
-            configDictionary[section]![key] = value
-        }
+        guard components.count == 2 else { return nil }
+        let key = components[0].trimmingCharacters(in: .whitespaces)
+        let value = components[1].trimmingCharacters(in: .whitespaces)
+        return (key, value)
     }
 }

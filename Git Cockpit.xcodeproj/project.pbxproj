@@ -3,19 +3,31 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 56;
+	objectVersion = 60;
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1957FA323304FFA9E89FEAA /* GlobalSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62745AD8A98D41BDADC4DA7B /* GlobalSearchView.swift */; };
+		F1A2B3C4D5E6F70812345678 /* CockpitTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1F2A3B4C5D6E7F801234567 /* CockpitTheme.swift */; };
+		9FC5D081EECE4A3BB1CCEEF9 /* RepositoryGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71B6A098D93F469CB4DE7DA7 /* RepositoryGroup.swift */; };
+		0244BCDF3EFFE2F0336D9D92 /* GitHubRepositoriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABB227A72BF58F2D516AEF08 /* GitHubRepositoriesView.swift */; };
+		026E5E629E19965AB4F4CF34 /* ProjectNotesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0D57A73700998B0061F77C8 /* ProjectNotesView.swift */; };
+		177FF6107106054409446649 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD16FC553A949075F5D37BF0 /* SettingsView.swift */; };
+		1A9DF401EA30A7D7365B736B /* GitHubAccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B9E2DD6E981A78000D91C73 /* GitHubAccountView.swift */; };
+		43544928500B0D97CE37C454 /* ProjectBoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 028A9BF39AA749BA8419F814 /* ProjectBoardView.swift */; };
+		B1C2D3E4F5061728394A5B6C /* ProjectInsightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5C /* ProjectInsightsView.swift */; };
+		D1E2F30415263748596A7B8C /* InsightComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D2E3F405162738495A6B7C /* InsightComponents.swift */; };
+		631FA997CF8AC5A21F85DD07 /* CardEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73E1645E71C4C68A05E158A2 /* CardEditorView.swift */; };
+		855F9382D944D9ADF7DCADF6 /* GitCockpitCore in Frameworks */ = {isa = PBXBuildFile; productRef = D72D84A88697B34325034F08 /* GitCockpitCore */; };
 		8E0497662C1C7BAC002A4436 /* MarkdownUI in Frameworks */ = {isa = PBXBuildFile; productRef = 8E0497652C1C7BAC002A4436 /* MarkdownUI */; };
 		8E181F392B645B71000229C5 /* GlobalGitConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E181F382B645B71000229C5 /* GlobalGitConfig.swift */; };
 		8E181F3B2B645F8A000229C5 /* GitConfigView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E181F3A2B645F8A000229C5 /* GitConfigView.swift */; };
 		8E18AEEE2B77A27B0070C3ED /* RepoInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E18AEED2B77A27B0070C3ED /* RepoInspectorView.swift */; };
+		D7E8F9A0B1C2031425364761 /* ReadmeWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D8E9F0A1B2031425364760 /* ReadmeWebView.swift */; };
 		8E2299442B7DF5F500513007 /* GitChangelog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2299432B7DF5F500513007 /* GitChangelog.swift */; };
 		8E2AFC382A24EBEB00D12539 /* MainRectangleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2AFC372A24EBEB00D12539 /* MainRectangleView.swift */; };
 		8E2B14EB2BE6A842004FC9E6 /* ColorExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2B14EA2BE6A842004FC9E6 /* ColorExtension.swift */; };
 		8E2B14ED2BE6A871004FC9E6 /* FileManagerExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2B14EC2BE6A871004FC9E6 /* FileManagerExtension.swift */; };
-		8E2B14EF2BE6A9E2004FC9E6 /* RepositoryWrapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2B14EE2BE6A9E2004FC9E6 /* RepositoryWrapper.swift */; };
 		8E2B14F42BE6AB65004FC9E6 /* SearchPathsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2B14F32BE6AB65004FC9E6 /* SearchPathsView.swift */; };
 		8E2B14F62BE6AB8E004FC9E6 /* SingleSearchPathView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2B14F52BE6AB8E004FC9E6 /* SingleSearchPathView.swift */; };
 		8E2B14F82BE6AC7D004FC9E6 /* TagConfigView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2B14F72BE6AC7D004FC9E6 /* TagConfigView.swift */; };
@@ -23,6 +35,7 @@
 		8E2B14FE2BE6AD55004FC9E6 /* MultiTagView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2B14FD2BE6AD54004FC9E6 /* MultiTagView.swift */; };
 		8E2B15002BE6AD77004FC9E6 /* SelectTagPopupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2B14FF2BE6AD77004FC9E6 /* SelectTagPopupView.swift */; };
 		8E2B15022BE6AD98004FC9E6 /* SingleTagView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2B15012BE6AD98004FC9E6 /* SingleTagView.swift */; };
+		B7C8D9E0F1A2031425364759 /* TagEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B8C9D0E1F2031425364758 /* TagEditorView.swift */; };
 		8E2B15042BE6AE65004FC9E6 /* MultiRepositoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2B15032BE6AE65004FC9E6 /* MultiRepositoryView.swift */; };
 		8E2B15062BE6AF46004FC9E6 /* SidebarRegister.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2B15052BE6AF46004FC9E6 /* SidebarRegister.swift */; };
 		8E415E912AFFBABF00F49FA9 /* SFSymbols.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E415E902AFFBABF00F49FA9 /* SFSymbols.swift */; };
@@ -54,6 +67,7 @@
 		8EC46E0C2A23821200F3AF79 /* GitCockpitApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EC46E0B2A23821200F3AF79 /* GitCockpitApp.swift */; };
 		8EC46E132A23821200F3AF79 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EC46E122A23821200F3AF79 /* ContentView.swift */; };
 		8EC46E152A23821500F3AF79 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8EC46E142A23821500F3AF79 /* Assets.xcassets */; };
+		F7A8B9C0D1E2031425364763 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = E7F8A9B0C1D2031425364762 /* AppIcon.icon */; };
 		8EC46E192A23821500F3AF79 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8EC46E182A23821500F3AF79 /* Preview Assets.xcassets */; };
 		8EC46E232A23821500F3AF79 /* GitCockpitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EC46E222A23821500F3AF79 /* GitCockpitTests.swift */; };
 		8EC46E2D2A23821500F3AF79 /* GitCockpitUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EC46E2C2A23821500F3AF79 /* GitCockpitUITests.swift */; };
@@ -66,6 +80,8 @@
 		8ECDCDBE2B9AFEEA003B6F65 /* CurrentLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ECDCDBD2B9AFEEA003B6F65 /* CurrentLanguage.swift */; };
 		8EEB09F72BF028E3005E4FD1 /* RepoGridView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EEB09F62BF028E3005E4FD1 /* RepoGridView.swift */; };
 		8EF4BB6D2B96F9A200AFAC40 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 8EF4BB6C2B96F9A200AFAC40 /* Localizable.xcstrings */; };
+		B1953F67E556F88BA0FCE9CF /* AppDataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BDA80B9102D075569EC9553 /* AppDataStore.swift */; };
+		D64946181609F1D94B336659 /* GitHubSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = D91320FC3E0DC99AC8EE044C /* GitHubSession.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -86,14 +102,23 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		62745AD8A98D41BDADC4DA7B /* GlobalSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalSearchView.swift; sourceTree = "<group>"; };
+		E1F2A3B4C5D6E7F801234567 /* CockpitTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CockpitTheme.swift; path = Theme/CockpitTheme.swift; sourceTree = "<group>"; };
+		71B6A098D93F469CB4DE7DA7 /* RepositoryGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepositoryGroup.swift; sourceTree = "<group>"; };
+		028A9BF39AA749BA8419F814 /* ProjectBoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectBoardView.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B5C /* ProjectInsightsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectInsightsView.swift; sourceTree = "<group>"; };
+		C1D2E3F405162738495A6B7C /* InsightComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsightComponents.swift; sourceTree = "<group>"; };
+		4B9E2DD6E981A78000D91C73 /* GitHubAccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubAccountView.swift; sourceTree = "<group>"; };
+		4BDA80B9102D075569EC9553 /* AppDataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDataStore.swift; sourceTree = "<group>"; };
+		73E1645E71C4C68A05E158A2 /* CardEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardEditorView.swift; sourceTree = "<group>"; };
 		8E181F382B645B71000229C5 /* GlobalGitConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalGitConfig.swift; sourceTree = "<group>"; };
 		8E181F3A2B645F8A000229C5 /* GitConfigView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GitConfigView.swift; sourceTree = "<group>"; };
 		8E18AEED2B77A27B0070C3ED /* RepoInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepoInspectorView.swift; sourceTree = "<group>"; };
+		C7D8E9F0A1B2031425364760 /* ReadmeWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadmeWebView.swift; sourceTree = "<group>"; };
 		8E2299432B7DF5F500513007 /* GitChangelog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitChangelog.swift; sourceTree = "<group>"; };
 		8E2AFC372A24EBEB00D12539 /* MainRectangleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainRectangleView.swift; sourceTree = "<group>"; };
 		8E2B14EA2BE6A842004FC9E6 /* ColorExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorExtension.swift; sourceTree = "<group>"; };
 		8E2B14EC2BE6A871004FC9E6 /* FileManagerExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileManagerExtension.swift; sourceTree = "<group>"; };
-		8E2B14EE2BE6A9E2004FC9E6 /* RepositoryWrapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepositoryWrapper.swift; sourceTree = "<group>"; };
 		8E2B14F32BE6AB65004FC9E6 /* SearchPathsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchPathsView.swift; sourceTree = "<group>"; };
 		8E2B14F52BE6AB8E004FC9E6 /* SingleSearchPathView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SingleSearchPathView.swift; sourceTree = "<group>"; };
 		8E2B14F72BE6AC7D004FC9E6 /* TagConfigView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagConfigView.swift; sourceTree = "<group>"; };
@@ -101,6 +126,7 @@
 		8E2B14FD2BE6AD54004FC9E6 /* MultiTagView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiTagView.swift; sourceTree = "<group>"; };
 		8E2B14FF2BE6AD77004FC9E6 /* SelectTagPopupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectTagPopupView.swift; sourceTree = "<group>"; };
 		8E2B15012BE6AD98004FC9E6 /* SingleTagView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SingleTagView.swift; sourceTree = "<group>"; };
+		A7B8C9D0E1F2031425364758 /* TagEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagEditorView.swift; sourceTree = "<group>"; };
 		8E2B15032BE6AE65004FC9E6 /* MultiRepositoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiRepositoryView.swift; sourceTree = "<group>"; };
 		8E2B15052BE6AF46004FC9E6 /* SidebarRegister.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarRegister.swift; sourceTree = "<group>"; };
 		8E415E902AFFBABF00F49FA9 /* SFSymbols.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SFSymbols.swift; sourceTree = "<group>"; };
@@ -133,6 +159,7 @@
 		8EC46E0B2A23821200F3AF79 /* GitCockpitApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitCockpitApp.swift; sourceTree = "<group>"; };
 		8EC46E122A23821200F3AF79 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		8EC46E142A23821500F3AF79 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		E7F8A9B0C1D2031425364762 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		8EC46E182A23821500F3AF79 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
 		8EC46E1E2A23821500F3AF79 /* Git CockpitTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Git CockpitTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		8EC46E222A23821500F3AF79 /* GitCockpitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitCockpitTests.swift; sourceTree = "<group>"; };
@@ -147,8 +174,13 @@
 		8ECDCDBB2B9AF686003B6F65 /* Language.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Language.swift; sourceTree = "<group>"; };
 		8ECDCDBD2B9AFEEA003B6F65 /* CurrentLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrentLanguage.swift; sourceTree = "<group>"; };
 		8ECDE3D52AE2C92100A74341 /* GitCockpit.entitlements */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.entitlements; path = GitCockpit.entitlements; sourceTree = "<group>"; };
+		8ED016602EDCEC6B00C4BB7D /* DirectoryFinder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectoryFinder.swift; sourceTree = "<group>"; };
 		8EEB09F62BF028E3005E4FD1 /* RepoGridView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = RepoGridView.swift; sourceTree = "<group>"; };
 		8EF4BB6C2B96F9A200AFAC40 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		ABB227A72BF58F2D516AEF08 /* GitHubRepositoriesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubRepositoriesView.swift; sourceTree = "<group>"; };
+		AD16FC553A949075F5D37BF0 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		D0D57A73700998B0061F77C8 /* ProjectNotesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectNotesView.swift; sourceTree = "<group>"; };
+		D91320FC3E0DC99AC8EE044C /* GitHubSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubSession.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -157,6 +189,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				8E0497662C1C7BAC002A4436 /* MarkdownUI in Frameworks */,
+				855F9382D944D9ADF7DCADF6 /* GitCockpitCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -177,9 +210,31 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		0159FE494EFB715C4AB0C7A6 /* Board */ = {
+			isa = PBXGroup;
+			children = (
+				028A9BF39AA749BA8419F814 /* ProjectBoardView.swift */,
+				A1B2C3D4E5F60718293A4B5C /* ProjectInsightsView.swift */,
+				C1D2E3F405162738495A6B7C /* InsightComponents.swift */,
+				73E1645E71C4C68A05E158A2 /* CardEditorView.swift */,
+				D0D57A73700998B0061F77C8 /* ProjectNotesView.swift */,
+			);
+			path = Board;
+			sourceTree = "<group>";
+		};
+		4F0D22164248B5B615EC5E2E /* GitHub */ = {
+			isa = PBXGroup;
+			children = (
+				4B9E2DD6E981A78000D91C73 /* GitHubAccountView.swift */,
+				ABB227A72BF58F2D516AEF08 /* GitHubRepositoriesView.swift */,
+			);
+			path = GitHub;
+			sourceTree = "<group>";
+		};
 		8E28CBB72C1EE3AB00571624 /* GitKit */ = {
 			isa = PBXGroup;
 			children = (
+				8ED016602EDCEC6B00C4BB7D /* DirectoryFinder.swift */,
 				8E53E0B52AE2A400003D22CF /* RepositoyModel.swift */,
 				8E8DC4C42AE67FD1002D2C5A /* Git Config Parser */,
 				8E181F382B645B71000229C5 /* GlobalGitConfig.swift */,
@@ -235,6 +290,7 @@
 				8E2B14FD2BE6AD54004FC9E6 /* MultiTagView.swift */,
 				8E2B14FF2BE6AD77004FC9E6 /* SelectTagPopupView.swift */,
 				8E2B15012BE6AD98004FC9E6 /* SingleTagView.swift */,
+				A7B8C9D0E1F2031425364758 /* TagEditorView.swift */,
 			);
 			path = View;
 			sourceTree = "<group>";
@@ -252,8 +308,8 @@
 			children = (
 				8E53E0B72AE2C29E003D22CF /* ProcessHandler.swift */,
 				8E8DC4B72AE4FF75002D2C5A /* FileUtils.swift */,
+				71B6A098D93F469CB4DE7DA7 /* RepositoryGroup.swift */,
 				8EAD4F672B03EEB200B18E2B /* SearchPathModel.swift */,
-				8E2B14EE2BE6A9E2004FC9E6 /* RepositoryWrapper.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -360,8 +416,10 @@
 				8EF4BB6B2B96F95D00AFAC40 /* LanguageCatalogs */,
 				8ECDE3D52AE2C92100A74341 /* GitCockpit.entitlements */,
 				8EC46E142A23821500F3AF79 /* Assets.xcassets */,
+				E7F8A9B0C1D2031425364762 /* AppIcon.icon */,
 				8E415E8F2AFFBA7900F49FA9 /* Essentials */,
 				8E53E0B42AE2A3D8003D22CF /* Models */,
+				AD91F0D4E7EEC0D05985668B /* Services */,
 				8EC46E172A23821500F3AF79 /* Preview Content */,
 				8EC46E3B2A23831B00F3AF79 /* Views */,
 			);
@@ -398,6 +456,9 @@
 		8EC46E3B2A23831B00F3AF79 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				DB7BFB4622886EA3FE54ECA8 /* Settings */,
+				0159FE494EFB715C4AB0C7A6 /* Board */,
+				4F0D22164248B5B615EC5E2E /* GitHub */,
 				8E2B14F92BE6AD04004FC9E6 /* Tags */,
 				8E5829142B9789E100F6D0E7 /* Enumerable */,
 				8EAD4F6D2B0685D500B18E2B /* Utility */,
@@ -407,7 +468,10 @@
 				8E2AFC362A24EBBD00D12539 /* MainWindow */,
 				8EAD4F742B0697AF00B18E2B /* EmptyListView.swift */,
 				8E18AEED2B77A27B0070C3ED /* RepoInspectorView.swift */,
+				C7D8E9F0A1B2031425364760 /* ReadmeWebView.swift */,
 				8E2B15032BE6AE65004FC9E6 /* MultiRepositoryView.swift */,
+				62745AD8A98D41BDADC4DA7B /* GlobalSearchView.swift */,
+				E1F2A3B4C5D6E7F801234567 /* CockpitTheme.swift */,
 				8E2B15052BE6AF46004FC9E6 /* SidebarRegister.swift */,
 			);
 			path = Views;
@@ -454,6 +518,23 @@
 			path = LanguageCatalogs;
 			sourceTree = "<group>";
 		};
+		AD91F0D4E7EEC0D05985668B /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				4BDA80B9102D075569EC9553 /* AppDataStore.swift */,
+				D91320FC3E0DC99AC8EE044C /* GitHubSession.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		DB7BFB4622886EA3FE54ECA8 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				AD16FC553A949075F5D37BF0 /* SettingsView.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -474,6 +555,7 @@
 			name = "Git Cockpit";
 			packageProductDependencies = (
 				8E0497652C1C7BAC002A4436 /* MarkdownUI */,
+				D72D84A88697B34325034F08 /* GitCockpitCore */,
 			);
 			productName = GraphenAutomator;
 			productReference = 8EC46E082A23821200F3AF79 /* Git Cockpit.app */;
@@ -549,6 +631,7 @@
 			);
 			mainGroup = 8EC46DFF2A23821200F3AF79;
 			packageReferences = (
+				C985C1E87C57BCACA028DC77 /* XCLocalSwiftPackageReference "GitCockpitCore" */,
 				8E6E0C802AEED69300B1A013 /* XCRemoteSwiftPackageReference "SwiftLint" */,
 				8E0497642C1C7BAC002A4436 /* XCRemoteSwiftPackageReference "swift-markdown-ui" */,
 			);
@@ -574,6 +657,7 @@
 				8EC46E192A23821500F3AF79 /* Preview Assets.xcassets in Resources */,
 				8EF4BB6D2B96F9A200AFAC40 /* Localizable.xcstrings in Resources */,
 				8EC46E152A23821500F3AF79 /* Assets.xcassets in Resources */,
+				F7A8B9C0D1E2031425364763 /* AppIcon.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -619,6 +703,16 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				177FF6107106054409446649 /* SettingsView.swift in Sources */,
+				43544928500B0D97CE37C454 /* ProjectBoardView.swift in Sources */,
+				B1C2D3E4F5061728394A5B6C /* ProjectInsightsView.swift in Sources */,
+				D1E2F30415263748596A7B8C /* InsightComponents.swift in Sources */,
+				631FA997CF8AC5A21F85DD07 /* CardEditorView.swift in Sources */,
+				026E5E629E19965AB4F4CF34 /* ProjectNotesView.swift in Sources */,
+				B1953F67E556F88BA0FCE9CF /* AppDataStore.swift in Sources */,
+				D64946181609F1D94B336659 /* GitHubSession.swift in Sources */,
+				1A9DF401EA30A7D7365B736B /* GitHubAccountView.swift in Sources */,
+				0244BCDF3EFFE2F0336D9D92 /* GitHubRepositoriesView.swift in Sources */,
 				8E60E3A52C1B8067004B5567 /* ReadMe.swift in Sources */,
 				8E60E3A32C1B7F8F004B5567 /* ReadMeView.swift in Sources */,
 				8E2B14F62BE6AB8E004FC9E6 /* SingleSearchPathView.swift in Sources */,
@@ -634,23 +728,27 @@
 				8E8DC4C32AE67B2A002D2C5A /* SingleCellView.swift in Sources */,
 				8E2B14F82BE6AC7D004FC9E6 /* TagConfigView.swift in Sources */,
 				8E8DC4B82AE4FF75002D2C5A /* FileUtils.swift in Sources */,
+				9FC5D081EECE4A3BB1CCEEF9 /* RepositoryGroup.swift in Sources */,
 				8E53E0B82AE2C29E003D22CF /* ProcessHandler.swift in Sources */,
 				8E9987482AE3C32600145820 /* SidebarItems.swift in Sources */,
 				8EAD4F6F2B06860200B18E2B /* DictionaryPicker.swift in Sources */,
 				8E8DC4BC2AE50D31002D2C5A /* GitRepoHandler.swift in Sources */,
 				8E181F392B645B71000229C5 /* GlobalGitConfig.swift in Sources */,
 				8E18AEEE2B77A27B0070C3ED /* RepoInspectorView.swift in Sources */,
+				D7E8F9A0B1C2031425364761 /* ReadmeWebView.swift in Sources */,
 				8E2B15022BE6AD98004FC9E6 /* SingleTagView.swift in Sources */,
+				B7C8D9E0F1A2031425364759 /* TagEditorView.swift in Sources */,
 				8E5BAB0A2AFFAEC000DA6350 /* SplashScreenView.swift in Sources */,
 				8E2B14FB2BE6AD1D004FC9E6 /* TagModel.swift in Sources */,
 				8E2299442B7DF5F500513007 /* GitChangelog.swift in Sources */,
 				8EAD4F682B03EEB200B18E2B /* SearchPathModel.swift in Sources */,
 				8E53E0B62AE2A400003D22CF /* RepositoyModel.swift in Sources */,
-				8E2B14EF2BE6A9E2004FC9E6 /* RepositoryWrapper.swift in Sources */,
 				8E2B14EB2BE6A842004FC9E6 /* ColorExtension.swift in Sources */,
 				8E181F3B2B645F8A000229C5 /* GitConfigView.swift in Sources */,
 				8E60E39F2C1B6FC0004B5567 /* FilePathExtension.swift in Sources */,
 				8E2B15042BE6AE65004FC9E6 /* MultiRepositoryView.swift in Sources */,
+				A1957FA323304FFA9E89FEAA /* GlobalSearchView.swift in Sources */,
+				F1A2B3C4D5E6F70812345678 /* CockpitTheme.swift in Sources */,
 				8EAD4F752B0697AF00B18E2B /* EmptyListView.swift in Sources */,
 				8E2AFC382A24EBEB00D12539 /* MainRectangleView.swift in Sources */,
 				8E2B14FE2BE6AD55004FC9E6 /* MultiTagView.swift in Sources */,
@@ -840,7 +938,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "\"GitCockpit/Preview Content\"";
-				DEVELOPMENT_TEAM = GP8J64YJ37;
+				DEVELOPMENT_TEAM = 5JFNMP7X7J;
 				ENABLE_HARDENED_RUNTIME = YES;
 				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
 				ENABLE_PREVIEWS = YES;
@@ -867,7 +965,7 @@
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
@@ -883,7 +981,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "\"GitCockpit/Preview Content\"";
-				DEVELOPMENT_TEAM = GP8J64YJ37;
+				DEVELOPMENT_TEAM = 5JFNMP7X7J;
 				ENABLE_HARDENED_RUNTIME = YES;
 				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
 				ENABLE_PREVIEWS = YES;
@@ -910,7 +1008,7 @@
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
@@ -933,7 +1031,7 @@
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Git Cockpit.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Git Cockpit";
 			};
@@ -957,7 +1055,7 @@
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Git Cockpit.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Git Cockpit";
 			};
@@ -980,7 +1078,7 @@
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = GitCockpitTest;
 			};
@@ -1003,7 +1101,7 @@
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = GitCockpitTest;
 			};
@@ -1050,6 +1148,13 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		C985C1E87C57BCACA028DC77 /* XCLocalSwiftPackageReference "GitCockpitCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = GitCockpitCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		8E0497642C1C7BAC002A4436 /* XCRemoteSwiftPackageReference "swift-markdown-ui" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -1079,6 +1184,10 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 8E6E0C802AEED69300B1A013 /* XCRemoteSwiftPackageReference "SwiftLint" */;
 			productName = "plugin:SwiftLintPlugin";
+		};
+		D72D84A88697B34325034F08 /* GitCockpitCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GitCockpitCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

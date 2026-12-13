@@ -1,55 +1,29 @@
+import GitCockpitCore
 import SwiftUI
 
+/// Tags of a repository plus a button to change them.
 struct MultiTagView: View {
     @Binding
-    var tags: [TagModel]?
+    var tags: [TagModel]
 
     @State private var showingPopover = false
 
     var body: some View {
-        HStack {
-            ForEach(tags ?? []) { tag in
-                SingleTagView(tag: tag)
+        HStack(spacing: 6) {
+            ForEach(tags) { tag in
+                TagSearchButton(tag: tag)
             }
 
-            Image(systemName: "plus")
-                .font(.title3)
-                .foregroundColor(.blue)
-                .padding(6)
-                .background(.blue.opacity(0.3))
-                .cornerRadius(40)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 40)
-                        .stroke(.blue, lineWidth: 1)
-                )
-                .padding(4)
-                .onTapGesture {
-                    withAnimation(.spring) {
-                        print("Open Popup")
-                        showingPopover = true
-                    }
-                }
-                .popover(isPresented: $showingPopover) {
-                    SelectTagPopupView(selectedTags: getTagsAsBinding(tags: tags))
-                }
+            Button {
+                showingPopover = true
+            } label: {
+                Label(tags.isEmpty ? "Add Tag" : "Edit", systemImage: tags.isEmpty ? "plus" : "pencil")
+                    .font(.callout)
+            }
+            .buttonStyle(.borderless)
+            .popover(isPresented: $showingPopover, arrowEdge: .bottom) {
+                SelectTagPopupView(selectedTags: $tags)
+            }
         }
     }
-
-    func getTagsAsBinding(tags: [TagModel]?) -> Binding<[TagModel]> {
-        return Binding(get: {
-            tags ?? []
-        }, set: { newValue in
-            self.tags = newValue
-        })
-    }
 }
-
-// #Preview("Multi Tags") {
-//    MultiTagView(tags:
-//        [TagModel(name: "Bugfix"),
-//         TagModel(name: "C++"),
-//         TagModel(name: "GitHub"),
-//         TagModel(name: "Feature"),
-//         TagModel(name: "Java")]
-//    )
-// }

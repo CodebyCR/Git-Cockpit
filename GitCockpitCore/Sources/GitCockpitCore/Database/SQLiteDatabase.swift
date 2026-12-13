@@ -1,0 +1,239 @@
+//
+//  SQLiteDatabase.swift
+//  GitCockpitCore
+//
+//  Thin, thread-safe wrapper around the system SQLite3 library.
+//
+
+import Foundation
+import SQLite3
+
+public enum SQLiteError: LocalizedError {
+    case open(String)
+    case prepare(String, sql: String)
+    case step(String, sql: String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .open(let message): "SQLite open failed: \(message)"
+        case .prepare(let message, let sql): "SQLite prepare failed: \(message) (\(sql))"
+        case .step(let message, let sql): "SQLite step failed: \(message) (\(sql))"
+        }
+    }
+}
+
+public enum SQLiteValue: Equatable, Sendable {
+    case null
+    case integer(Int64)
+    case real(Double)
+    case text(String)
+}
+
+/// A value that can be bound to a statement parameter.
+public protocol SQLiteConvertible {
+    var sqliteValue: SQLiteValue { get }
+}
+
+extension Int64: SQLiteConvertible { public var sqliteValue: SQLiteValue { .integer(self) } }
+extension Int: SQLiteConvertible { public var sqliteValue: SQLiteValue { .integer(Int64(self)) } }
+extension Double: SQLiteConvertible { public var sqliteValue: SQLiteValue { .real(self) } }
+extension String: SQLiteConvertible { public var sqliteValue: SQLiteValue { .text(self) } }
+extension Bool: SQLiteConvertible { public var sqliteValue: SQLiteValue { .integer(self ? 1 : 0) } }
+extension Date: SQLiteConvertible { public var sqliteValue: SQLiteValue { .real(timeIntervalSince1970) } }
+extension SQLiteValue: SQLiteConvertible { public var sqliteValue: SQLiteValue { self } }
+extension Optional: SQLiteConvertible where Wrapped: SQLiteConvertible {
+    public var sqliteValue: SQLiteValue { self?.sqliteValue ?? .null }
+}
+
+/// One result row, addressed by column name.
+public struct SQLiteRow {
+    let values: [String: SQLiteValue]
+
+    public subscript(_ column: String) -> SQLiteValue { values[column] ?? .null }
+
+    public func int64(_ column: String) -> Int64? {
+        switch self[column] {
+        case .integer(let value): value
+        case .real(let value): Int64(value)
+        case .text(let value): Int64(value)
+        case .null: nil
+        }
+    }
+
+    public func double(_ column: String) -> Double? {
+        switch self[column] {
+        case .integer(let value): Double(value)
+        case .real(let value): value
+        case .text(let value): Double(value)
+        case .null: nil
+        }
+    }
+
+    public func string(_ column: String) -> String? {
+        switch self[column] {
+        case .text(let value): value
+        case .integer(let value): String(value)
+        case .real(let value): String(value)
+        case .null: nil
+        }
+    }
+
+    public func date(_ column: String) -> Date? {
+        double(column).map(Date.init(timeIntervalSince1970:))
+    }
+}
+
+private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
+public final class SQLiteDatabase: @unchecked Sendable {
+    private var handle: OpaquePointer?
+    private let lock = NSRecursiveLock()
+    /// Guarded by `lock`.
+    private var transactionDepth = 0
+    public let path: String
+
+    /// - Parameter path: File path or `":memory:"`.
+    public init(path: String) throws {
+        self.path = path
+        let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
+        guard sqlite3_open_v2(path, &handle, flags, nil) == SQLITE_OK else {
+            let message = handle.map { String(cString: sqlite3_errmsg($0)) } ?? "unknown error"
+            sqlite3_close(handle)
+            throw SQLiteError.open(message)
+        }
+
+        sqlite3_busy_timeout(handle, 5_000)
+        try execute("PRAGMA foreign_keys = ON;")
+        if path != ":memory:" {
+            // WAL lets the app and the MCP CLI read and write concurrently.
+            try execute("PRAGMA journal_mode = WAL;")
+        }
+    }
+
+    deinit {
+        sqlite3_close(handle)
+    }
+
+    // MARK: Execution
+
+    /// Executes one or more statements without parameters.
+    public func execute(_ sql: String) throws {
+        try locked {
+            var error: UnsafeMutablePointer<CChar>?
+            guard sqlite3_exec(handle, sql, nil, nil, &error) == SQLITE_OK else {
+                let message = error.map { String(cString: $0) } ?? errorMessage
+                sqlite3_free(error)
+                throw SQLiteError.step(message, sql: sql)
+            }
+        }
+    }
+
+    /// Executes a single statement; returns the number of changed rows.
+    @discardableResult
+    public func run(_ sql: String, _ arguments: [any SQLiteConvertible] = []) throws -> Int {
+        try locked {
+            let statement = try prepare(sql, arguments)
+            defer { sqlite3_finalize(statement) }
+
+            let result = sqlite3_step(statement)
+            guard result == SQLITE_DONE || result == SQLITE_ROW else {
+                throw SQLiteError.step(errorMessage, sql: sql)
+            }
+            return Int(sqlite3_changes(handle))
+        }
+    }
+
+    public func query(_ sql: String, _ arguments: [any SQLiteConvertible] = []) throws -> [SQLiteRow] {
+        try locked {
+            let statement = try prepare(sql, arguments)
+            defer { sqlite3_finalize(statement) }
+
+            var rows: [SQLiteRow] = []
+            while true {
+                let result = sqlite3_step(statement)
+                if result == SQLITE_DONE { break }
+                guard result == SQLITE_ROW else { throw SQLiteError.step(errorMessage, sql: sql) }
+
+                var values: [String: SQLiteValue] = [:]
+                for index in 0..<sqlite3_column_count(statement) {
+                    let name = String(cString: sqlite3_column_name(statement, index))
+                    values[name] = column(statement, index)
+                }
+                rows.append(SQLiteRow(values: values))
+            }
+            return rows
+        }
+    }
+
+    public var lastInsertRowID: Int64 {
+        locked { sqlite3_last_insert_rowid(handle) }
+    }
+
+    /// Runs `body` inside `BEGIN IMMEDIATE … COMMIT`, rolling back on error.
+    /// Nested calls use savepoints, so store methods can be combined in one transaction.
+    public func transaction<T>(_ body: () throws -> T) throws -> T {
+        try locked {
+            let depth = transactionDepth
+            let savepoint = "sp\(depth)"
+            try execute(depth == 0 ? "BEGIN IMMEDIATE;" : "SAVEPOINT \(savepoint);")
+            transactionDepth += 1
+            defer { transactionDepth -= 1 }
+            do {
+                let result = try body()
+                try execute(depth == 0 ? "COMMIT;" : "RELEASE \(savepoint);")
+                return result
+            } catch {
+                try? execute(depth == 0 ? "ROLLBACK;" : "ROLLBACK TO \(savepoint); RELEASE \(savepoint);")
+                throw error
+            }
+        }
+    }
+
+    public var userVersion: Int {
+        get throws { Int(try query("PRAGMA user_version;").first?.int64("user_version") ?? 0) }
+    }
+
+    /// Changes whenever *another* connection commits — used to notice MCP edits.
+    public func dataVersion() -> Int64 {
+        (try? query("PRAGMA data_version;").first?.int64("data_version")) ?? 0
+    }
+
+    // MARK: Private
+
+    private var errorMessage: String {
+        String(cString: sqlite3_errmsg(handle))
+    }
+
+    private func locked<T>(_ body: () throws -> T) rethrows -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        return try body()
+    }
+
+    private func prepare(_ sql: String, _ arguments: [any SQLiteConvertible]) throws -> OpaquePointer? {
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK else {
+            throw SQLiteError.prepare(errorMessage, sql: sql)
+        }
+
+        for (offset, argument) in arguments.enumerated() {
+            let index = Int32(offset + 1)
+            switch argument.sqliteValue {
+            case .null: sqlite3_bind_null(statement, index)
+            case .integer(let value): sqlite3_bind_int64(statement, index, value)
+            case .real(let value): sqlite3_bind_double(statement, index, value)
+            case .text(let value): sqlite3_bind_text(statement, index, value, -1, sqliteTransient)
+            }
+        }
+        return statement
+    }
+
+    private func column(_ statement: OpaquePointer?, _ index: Int32) -> SQLiteValue {
+        switch sqlite3_column_type(statement, index) {
+        case SQLITE_INTEGER: .integer(sqlite3_column_int64(statement, index))
+        case SQLITE_FLOAT: .real(sqlite3_column_double(statement, index))
+        case SQLITE_NULL: .null
+        default: sqlite3_column_text(statement, index).map { .text(String(cString: $0)) } ?? .null
+        }
+    }
+}

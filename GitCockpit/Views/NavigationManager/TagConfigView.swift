@@ -5,7 +5,7 @@
 //  Created by Christoph Rohde on 17.03.24.
 //
 
-import SwiftData
+import GitCockpitCore
 import SwiftUI
 
 struct Shake: GeometryEffect {
@@ -19,118 +19,119 @@ struct Shake: GeometryEffect {
     }
 }
 
+/// Settings → Tags.
 struct TagConfigView: View {
-    @Query(sort: \TagModel.name, animation: .easeIn)
-    var createdTags: [TagModel]
+    @Environment(AppDataStore.self)
+    private var dataStore
 
-    @State
-    var newTagName: String = ""
-
-    @State
-    var newTagColor: Color = .random()
-
-    @State
-    var shake: Int = 0
-
-    @Environment(\.modelContext)
-    private var modelContext
+    @State private var newTagName = ""
+    @State private var newTagColor: Color = TagPalette.colors[6].color
+    @State private var editingTag: TagModel?
+    @State private var shake = 0
+    @State private var hint: LocalizedStringKey?
 
     var body: some View {
-        VStack {
-            HStack {
-                Text(String(localized: "Tag Name"))
-                    .padding(.leading, 8)
-                    .padding(.trailing, -4)
-
-                TextField(
-                    String(localized: "Tag Name"),
-                    text: $newTagName)
-                    .textFieldStyle(.roundedBorder)
-                    .padding(.vertical, 4)
-                    .modifier(Shake(animatableData: CGFloat(shake)))
-                    .onSubmit {
-                        if !createTag() {
-                            withAnimation(.default) {
-                                shake += 1
-                            }
-                        }
-                    }
-
-                Spacer()
-            }
-            HStack {
-                ColorPicker(
-                    String(localized: "Tag Color"),
-                    selection: $newTagColor)
-                    .padding(.horizontal, 8)
-
-                Spacer()
-
-                Button(String(localized: "Create Tag")) {
-                    if !createTag() {
-                        withAnimation(.default) {
-                            shake += 1
-                        }
-                    }
-                }
-                .padding(.horizontal, 8)
-            }
-
-        }.padding(.horizontal, 8)
-        List {
-            ForEach(createdTags) { tag in
+        Form {
+            Section("New Tag") {
                 HStack {
-                    SingleTagView(tag: tag)
+                    TextField("Name", text: $newTagName, prompt: Text("e.g. Client, Swift, Archive"))
+                        .modifier(Shake(animatableData: CGFloat(shake)))
+                        .onSubmit(createTag)
+                    ColorPicker("Color", selection: $newTagColor, supportsOpacity: false)
+                        .labelsHidden()
+                    Button("Add", action: createTag)
+                        .disabled(newTagName.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                if let hint {
+                    Text(hint)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+            }
 
-                    Spacer()
-
-                    DeleteTagView(tagToDelete: tag)
+            Section("Tags") {
+                if dataStore.tags.isEmpty {
+                    Text("No tags yet. Tags help you group repositories, e.g. by client or language.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(dataStore.tags) { tag in
+                    HStack {
+                        SingleTagView(tag: tag)
+                        Spacer()
+                        let count = dataStore.usageCount(of: tag)
+                        Text(count == 1 ? String(localized: "1 repository") : String(localized: "\(count) repositories"))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                        Button {
+                            editingTag = tag
+                        } label: {
+                            Image(systemName: "pencil")
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Edit tag")
+                        .popover(isPresented: Binding(
+                            get: { editingTag?.id == tag.id },
+                            set: { if !$0 { editingTag = nil } }
+                        )) {
+                            TagEditorView(tag: tag)
+                        }
+                        DeleteTagView(tagToDelete: tag)
+                    }
                 }
             }
         }
-        .navigationTitle(SidebarRegister.tags.displayedName)
+        .formStyle(.grouped)
+        .onAppear { newTagColor = TagPalette.next(avoiding: dataStore.tags).color }
     }
 
-    func createTag() -> Bool {
-        let newTag = TagModel(
-            name: newTagName,
-            color: newTagColor)
+    private func createTag() {
+        let name = newTagName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
 
-        if newTagName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return false
+        if dataStore.createTag(name: name, color: newTagColor) {
+            newTagName = ""
+            newTagColor = TagPalette.next(avoiding: dataStore.tags).color
+            hint = nil
+        } else {
+            hint = "A tag with this name already exists."
+            withAnimation(.default) { shake += 1 }
         }
-
-        if nameAlreadyExists(name: newTagName, in: createdTags) {
-            // shack animation
-            return false
-        }
-
-        modelContext.insert(newTag)
-
-        return true
-    }
-
-    func nameAlreadyExists(name: String, in tags: [TagModel]) -> Bool {
-        return tags.filter { $0.name == name }.count > 0
     }
 }
 
 struct DeleteTagView: View {
     let tagToDelete: TagModel
 
-    @Environment(\.modelContext)
-    private var modelContext
+    @Environment(AppDataStore.self)
+    private var dataStore
+
+    @State private var isConfirming = false
 
     var body: some View {
-        Button(
-            String(localized: "Delete"),
-            action: {
-                modelContext.delete(tagToDelete)
-            })
+        Button(role: .destructive) {
+            if dataStore.usageCount(of: tagToDelete) > 0 {
+                isConfirming = true
+            } else {
+                dataStore.deleteTag(tagToDelete)
+            }
+        } label: {
+            Image(systemName: "trash")
+        }
+        .buttonStyle(.borderless)
+        .help("Delete tag")
+        .confirmationDialog(
+            "Delete “\(tagToDelete.name)”?",
+            isPresented: $isConfirming
+        ) {
+            Button("Delete", role: .destructive) { dataStore.deleteTag(tagToDelete) }
+        } message: {
+            Text("The tag is removed from all repositories.")
+        }
     }
 }
 
 #Preview {
     TagConfigView()
-        .modelContainer(for: TagModel.self, inMemory: true)
+        .environment(AppDataStore.preview)
+        .frame(width: 600, height: 400)
 }

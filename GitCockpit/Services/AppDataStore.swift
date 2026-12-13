@@ -1,0 +1,439 @@
+//
+//  AppDataStore.swift
+//  Git Cockpit
+//
+//  UI-facing state on top of the shared SQLite store (GitCockpitCore).
+//  Search paths, tags, projects (RepositoryWrapper) and boards live in the database,
+//  so the MCP server sees and edits the same data.
+//
+
+import Foundation
+import GitCockpitCore
+import Observation
+import SwiftUI
+
+@MainActor
+@Observable
+final class AppDataStore {
+    private(set) var searchPaths: [SearchPathModel] = []
+    private(set) var tags: [TagModel] = []
+    private(set) var wrappers: [RepositoryWrapper] = []
+    private(set) var repositories: [RepositoryModel] = []
+    private(set) var isScanning = false
+    var errorMessage: String?
+
+    /// Incremented on every reload (also after edits made by the MCP server).
+    private(set) var revision = 0
+
+    /// Sidebar entry to show next, set from places outside the sidebar (e.g. a tag in the search results).
+    var pendingSidebarSelection: SidebarSelection?
+    /// Text to put into the sidebar search field, e.g. `#Swift` after clicking a tag chip.
+    var pendingSearch: String?
+
+    /// Searches for everything carrying `tag` (same as typing `#name`).
+    func search(for tag: TagModel) {
+        pendingSearch = "#" + tag.name
+    }
+
+    /// Project (RepositoryWrapper id) shown in the detail column instead of the library, and its tab.
+    private(set) var openedProjectID: Int64?
+    var projectTab: ProjectTab = .board
+
+    /// Project-Info reports by local path, so switching tabs or projects doesn't rescan.
+    private(set) var insights: [String: ProjectReport] = [:]
+    private(set) var insightsInProgress: Set<String> = []
+
+    private var repositoryTagIDs: [Int64: [Int64]] = [:]
+
+    @ObservationIgnored let store: CockpitStore
+    @ObservationIgnored let issues: IssueSyncService
+    @ObservationIgnored private var lastDataVersion: Int64 = 0
+    @ObservationIgnored private var watchTask: Task<Void, Never>?
+    /// FSEvents via Swift-Hotfolder: database folder and all locations.
+    @ObservationIgnored private let watcher = CockpitWatcher()
+    @ObservationIgnored private var watchUpdate: Task<Void, Never>?
+    @ObservationIgnored private var rescanTask: Task<Void, Never>?
+    @ObservationIgnored private var scanGeneration = 0
+    @ObservationIgnored private var hasLoaded = false
+
+    init(store: CockpitStore? = nil) {
+        let resolved: CockpitStore
+        var openError: String?
+        if let store {
+            resolved = store
+        } else {
+            do {
+                resolved = try CockpitStore()
+            } catch {
+                openError = "Database could not be opened: \(error.localizedDescription)"
+                // An in-memory database cannot fail to open.
+                // swiftlint:disable:next force_try
+                resolved = try! CockpitStore.inMemory()
+            }
+        }
+
+        self.store = resolved
+        self.issues = IssueSyncService(store: resolved)
+        self.errorMessage = openError
+
+        reload()
+        Task { await refreshRepositories() }
+        watchExternalChanges()
+    }
+
+    static var preview: AppDataStore {
+        // swiftlint:disable:next force_try
+        AppDataStore(store: try! CockpitStore.inMemory())
+    }
+
+    // MARK: Loading
+
+    func reload() {
+        do {
+            let previousPaths = searchPaths.map(\.path)
+            searchPaths = try store.searchPaths().map { SearchPathModel(path: $0.path) }
+            let wasLoaded = hasLoaded
+            hasLoaded = true
+            tags = try store.tags()
+            wrappers = try store.repositories()
+
+            // Locations added or removed elsewhere (CLI, MCP) need a rescan, and so do
+            // repositories registered inside an existing location (`gitcockpit add <repo>`).
+            if wasLoaded, previousPaths != searchPaths.map(\.path) || hasNewExternalRepositories() {
+                Task { await refreshRepositories() }
+            }
+            if wasLoaded, previousPaths != searchPaths.map(\.path) {
+                updateWatchedFolders()
+            }
+            repositoryTagIDs = try store.repositoryTagIDs()
+            lastDataVersion = store.dataVersion()
+            revision += 1
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Local paths in the database that the last scan didn't find. Remembered, so a project
+    /// the scanner skips on purpose doesn't trigger a rescan on every reload.
+    private var unscannedPaths: Set<String> = []
+
+    private func hasNewExternalRepositories() -> Bool {
+        let scanned = Set(repositories.map(\.pathToRoot))
+        let missing = Set(wrappers.compactMap(\.localPath).filter {
+            !scanned.contains($0) && FileManager.default.fileExists(atPath: $0)
+        })
+        defer { unscannedPaths.formUnion(missing) }
+        return !missing.subtracting(unscannedPaths).isEmpty
+    }
+
+    /// Reacts to file system events instead of polling: a database write from the CLI or MCP server
+    /// (a changed `data_version` means another connection committed) and `.git` folders that appear or
+    /// disappear in a location (clone or delete in Finder/Terminal).
+    private func watchExternalChanges() {
+        updateWatchedFolders()
+        watchTask = Task { [weak self, watcher] in
+            for await event in watcher.events {
+                guard let self else { return }
+                switch event {
+                case .database:
+                    if self.store.dataVersion() != self.lastDataVersion {
+                        self.reload()
+                    }
+                case .repositories:
+                    self.scheduleRescan()
+                }
+            }
+        }
+    }
+
+    /// Points the watcher at the current locations. Updates run one after another, so a quick
+    /// add/remove sequence can't interleave inside the watcher.
+    private func updateWatchedFolders() {
+        let path = store.database.path
+        let database = path == ":memory:" ? nil : URL(fileURLWithPath: path)
+        let locations = searchPaths.map(\.path)
+        let previous = watchUpdate
+        watchUpdate = Task { [weak self, watcher] in
+            await previous?.value
+            do {
+                try await watcher.watch(database: database, locations: locations)
+            } catch {
+                self?.errorMessage = "Watching folders failed: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    /// A clone writes many files; wait until it settles, then scan once.
+    private func scheduleRescan() {
+        rescanTask?.cancel()
+        rescanTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            await self?.refreshRepositories()
+        }
+    }
+
+    private func perform(_ action: () throws -> Void) {
+        do {
+            try action()
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        reload()
+    }
+
+    // MARK: Search paths
+
+    func addSearchPath(_ path: String) {
+        // reload() notices the new location and rescans.
+        perform { try store.addSearchPath(path) }
+    }
+
+    func removeSearchPath(_ searchPath: SearchPathModel) {
+        perform {
+            if let match = try store.searchPaths().first(where: { $0.path == searchPath.path }) {
+                try store.removeSearchPath(id: match.id)
+            }
+        }
+    }
+
+    // MARK: Local repositories
+
+    func refreshRepositories() async {
+        let paths = searchPaths
+        scanGeneration += 1
+        let generation = scanGeneration
+        isScanning = true
+
+        let scanned = await Task.detached(priority: .userInitiated) {
+            GitRepoHandler.getGitRepositories(from: paths)
+        }.value
+
+        // A newer scan (e.g. after adding another path) supersedes this one.
+        guard generation == scanGeneration else { return }
+        repositories = scanned
+        isScanning = false
+
+        // Every local clone becomes (or stays) a project.
+        perform {
+            for repository in repositories {
+                try store.upsertRepository(
+                    name: repository.getName(),
+                    localPath: repository.pathToRoot,
+                    githubFullName: repository.gitHubFullName
+                )
+            }
+            // Drop empty projects of clones that are gone or now filtered out (e.g. dependency checkouts).
+            try store.pruneUnusedLocalRepositories(keeping: Set(repositories.map(\.pathToRoot)))
+        }
+    }
+
+    func repositories(inSearchPath path: String) -> [RepositoryModel] {
+        let prefix = path.hasSuffix("/") ? path : path + "/"
+        return repositories.filter { $0.pathToRoot == path || $0.pathToRoot.hasPrefix(prefix) }
+    }
+
+    func repositories(withTag tag: TagModel) -> [RepositoryModel] {
+        repositories.filter { tags(for: $0).contains { $0.id == tag.id } }
+    }
+
+    func usageCount(of tag: TagModel) -> Int {
+        repositoryTagIDs.values.filter { $0.contains(tag.id) }.count
+    }
+
+    func cardCounts(for repository: RepositoryModel) -> [CardStatus: Int] {
+        guard let wrapper = wrapper(for: repository) else { return [:] }
+        return (try? store.cardCounts()[wrapper.id]) ?? [:]
+    }
+
+    /// Projects, cards and notes matching `query` (see `CockpitStore.search`).
+    func search(_ query: String) -> SearchResults {
+        (try? store.search(query)) ?? SearchResults()
+    }
+
+    /// Cards in Backlog, To Do and In Progress.
+    func openCardCount(for repository: RepositoryModel) -> Int {
+        cardCounts(for: repository).filter { $0.key != .done }.values.reduce(0, +)
+    }
+
+    /// Local clone matching a GitHub `owner/repo` full name, if any.
+    func localRepository(forGitHubFullName fullName: String) -> RepositoryModel? {
+        let key = fullName.lowercased()
+        return repositories.first { $0.gitHubFullName == key }
+    }
+
+    // MARK: Projects (RepositoryWrapper)
+
+    /// Makes sure every GitHub repository has a project, so boards and MCP can reach it.
+    func registerGitHubRepositories(_ gitHubRepositories: [GitHubRepository]) {
+        perform {
+            for repository in gitHubRepositories {
+                try store.upsertRepository(name: repository.name, localPath: nil, githubFullName: repository.fullName)
+            }
+        }
+    }
+
+    func wrapper(id: Int64) -> RepositoryWrapper? {
+        wrappers.first { $0.id == id }
+    }
+
+    func wrapper(for repository: RepositoryModel) -> RepositoryWrapper? {
+        wrappers.first { $0.localPath == repository.pathToRoot }
+    }
+
+    /// Project for a GitHub repository, preferring one with a local clone.
+    func wrapper(forGitHubFullName fullName: String) -> RepositoryWrapper? {
+        let matches = wrappers.filter { $0.githubFullName?.caseInsensitiveCompare(fullName) == .orderedSame }
+        return matches.first { $0.localPath != nil } ?? matches.first
+    }
+
+    func ensureWrapper(for repository: RepositoryModel) -> RepositoryWrapper? {
+        if let existing = wrapper(for: repository) { return existing }
+        var created: RepositoryWrapper?
+        perform {
+            created = try store.upsertRepository(
+                name: repository.getName(), localPath: repository.pathToRoot, githubFullName: repository.gitHubFullName
+            )
+        }
+        return created
+    }
+
+    func ensureWrapper(for repository: GitHubRepository) -> RepositoryWrapper? {
+        if let existing = wrapper(forGitHubFullName: repository.fullName) { return existing }
+        var created: RepositoryWrapper?
+        perform {
+            created = try store.upsertRepository(name: repository.name, localPath: nil, githubFullName: repository.fullName)
+        }
+        return created
+    }
+
+    // MARK: Tags
+
+    /// - Returns: `false` if the name is empty or already taken.
+    @discardableResult
+    func createTag(name: String, color: Color) -> Bool {
+        let components = ColorComponents.fromColor(color)
+        do {
+            try store.createTag(name: name, red: components.red, green: components.green, blue: components.blue)
+            reload()
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// Creates a tag and returns it, or `nil` if the name is empty or taken.
+    @discardableResult
+    func createTag(name: String, components: ColorComponents) -> TagModel? {
+        do {
+            let tag = try store.createTag(
+                name: name, red: components.red, green: components.green, blue: components.blue
+            )
+            reload()
+            return tag
+        } catch {
+            return nil
+        }
+    }
+
+    /// Renames and/or recolors a tag. - Returns: `false` if the new name is empty or taken.
+    @discardableResult
+    func updateTag(_ tag: TagModel, name: String, components: ColorComponents) -> Bool {
+        do {
+            try store.updateTag(
+                id: tag.id, name: name, red: components.red, green: components.green, blue: components.blue
+            )
+            reload()
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// Adds `tag` to the local repository at `path` (drag and drop onto a sidebar tag).
+    @discardableResult
+    func addTag(_ tag: TagModel, toRepositoryAt path: String) -> Bool {
+        guard let repository = repositories.first(where: { $0.pathToRoot == path }) else { return false }
+        let current = tags(for: repository)
+        guard !current.contains(where: { $0.id == tag.id }) else { return true }
+        setTags(current + [tag], for: repository)
+        return true
+    }
+
+    func deleteTag(_ tag: TagModel) {
+        perform { try store.deleteTag(id: tag.id) }
+    }
+
+    func tags(for repository: RepositoryModel) -> [TagModel] {
+        guard let wrapper = wrapper(for: repository) else { return [] }
+        let ids = repositoryTagIDs[wrapper.id] ?? []
+        return ids.compactMap { id in tags.first { $0.id == id } }
+    }
+
+    func setTags(_ newTags: [TagModel], for repository: RepositoryModel) {
+        guard let wrapper = ensureWrapper(for: repository) else { return }
+        perform { try store.setTags(newTags.map(\.id), forRepository: wrapper.id) }
+    }
+
+    func tagsBinding(for repository: RepositoryModel) -> Binding<[TagModel]> {
+        Binding(
+            get: { self.tags(for: repository) },
+            set: { self.setTags($0, for: repository) }
+        )
+    }
+}
+
+// MARK: - Project detail
+
+enum ProjectTab: String, CaseIterable, Identifiable {
+    case board, notes, insights
+    var id: Self { self }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .board: "Board"
+        case .notes: "Notes"
+        case .insights: "Insights"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .board: "rectangle.split.3x1"
+        case .notes: "note.text"
+        case .insights: "chart.bar.xaxis"
+        }
+    }
+}
+
+extension AppDataStore {
+    /// Shows the project in the main window (detail column), optionally on a specific tab.
+    func openProject(_ id: Int64, tab: ProjectTab? = nil) {
+        if let tab { projectTab = tab }
+        // Insights need a local clone; projects that only exist on GitHub fall back to the board.
+        if projectTab == .insights, wrapper(id: id)?.localPath == nil { projectTab = .board }
+        openedProjectID = id
+    }
+
+    func openProject(for repository: RepositoryModel, tab: ProjectTab? = nil) {
+        guard let wrapper = ensureWrapper(for: repository) else { return }
+        openProject(wrapper.id, tab: tab)
+    }
+
+    func closeProject() {
+        openedProjectID = nil
+    }
+
+    /// Scans `path` with Project-Info unless a report is cached (or `force` is set).
+    func loadInsights(for path: String, force: Bool = false) async {
+        guard force || insights[path] == nil, !insightsInProgress.contains(path) else { return }
+        insightsInProgress.insert(path)
+        defer { insightsInProgress.remove(path) }
+        do {
+            insights[path] = try await ProjectInsights.report(at: path)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}

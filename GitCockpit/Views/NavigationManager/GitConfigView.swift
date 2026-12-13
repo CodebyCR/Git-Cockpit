@@ -1,36 +1,59 @@
 import SwiftUI
 
+/// Settings → Git: read-only view of `~/.gitconfig`.
 struct GitConfigView: View {
-    @State private var name: String = ""
-    @State private var email: String = ""
-    @State private var defaultBranch: String = ""
-
-    private let gitConfig: GlobalGitConfig
+    private let content: [String: [String: String]]
+    private let path = "\(NSHomeDirectory())/.gitconfig"
 
     init() {
-        self.gitConfig = GlobalGitConfig()
-        let content = gitConfig.getContent()
-        _name = State(initialValue: content?["user"]?["name"] ?? "")
-        _email = State(initialValue: content?["user"]?["email"] ?? "")
-        _defaultBranch = State(initialValue: content?["init"]?["defaultBranch"] ?? "")
+        content = GlobalGitConfig().getContent() ?? [:]
+    }
+
+    private var otherSections: [String] {
+        content.keys.filter { $0 != "user" && $0 != "init" }.sorted()
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section(header: Text(LocalizedStringKey("User Information")).fontWeight(.bold)) {
-                    LabeledContent(LocalizedStringKey("Name"), value: name)
-                        .frame(width: 300)
+        Form {
+            Section("User") {
+                value("Name", content["user"]?["name"])
+                value("Email", content["user"]?["email"])
+            }
 
-                    LabeledContent(LocalizedStringKey("Email"), value: email)
-                        .frame(width: 300)
-                }
+            Section("Defaults") {
+                value("Default Branch", content["init"]?["defaultBranch"])
+            }
 
-                Section(header: Text(LocalizedStringKey("Repository Information")).fontWeight(.bold)) {
-                    LabeledContent(LocalizedStringKey("Default Branch"), value: defaultBranch)
-                        .frame(width: 300)
+            if !otherSections.isEmpty {
+                Section("All Settings") {
+                    ForEach(otherSections, id: \.self) { section in
+                        DisclosureGroup(section) {
+                            ForEach(content[section, default: [:]].keys.sorted(), id: \.self) { key in
+                                value(LocalizedStringKey(key), content[section]?[key])
+                            }
+                        }
+                    }
                 }
-            }.navigationTitle(SidebarRegister.gitConfig.displayedName)
+            }
+
+            Section {
+                Button("Open ~/.gitconfig") {
+                    NSWorkspace.shared.open(URL(fileURLWithPath: path))
+                }
+                .disabled(!FileManager.default.fileExists(atPath: path))
+            } footer: {
+                Text("Edit the file in your editor; changes show up the next time Settings opens.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func value(_ title: LocalizedStringKey, _ value: String?) -> some View {
+        LabeledContent(title) {
+            Text(value ?? "—")
+                .textSelection(.enabled)
+                .foregroundStyle(value == nil ? .tertiary : .primary)
         }
     }
 }

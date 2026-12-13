@@ -15,22 +15,18 @@ extension Color {
         return Color(red: red, green: green, blue: blue)
     }
 
+    /// sRGB components. Works for grayscale and dynamic colors too
+    /// (reading `cgColor.components` directly crashed for grayscale colors with only two components).
     func getRGB() -> (red: Double, green: Double, blue: Double) {
-        guard let components = cgColor?.components else {
+        guard let srgb = NSColor(self).usingColorSpace(.sRGB) else {
             return (0, 0, 0)
         }
-        let red = Double(components[0])
-        let green = Double(components[1])
-        let blue = Double(components[2])
-        return (red, green, blue)
+        return (Double(srgb.redComponent), Double(srgb.greenComponent), Double(srgb.blueComponent))
     }
 
     func toHex() -> String {
-        let components = self.cgColor?.components
-        let red = Int(components![0] * 255)
-        let green = Int(components![1] * 255)
-        let blue = Int(components![2] * 255)
-        return String(format: "#%02X%02X%02X", red, green, blue)
+        let (red, green, blue) = getRGB()
+        return String(format: "#%02X%02X%02X", Int(red * 255), Int(green * 255), Int(blue * 255))
     }
 
     static func fromHex(_ hex: consuming String) -> Color {

@@ -32,10 +32,7 @@ struct ReadMe {
     private static func findReadme(in directoryPath: String) -> URL? {
         let fileManager = FileManager.default
 
-        guard let directoryURL = URL(string: directoryPath) else {
-            print("Invalid directoryPath: \(directoryPath)")
-            return nil
-        }
+        let directoryURL = URL(fileURLWithPath: directoryPath)
 
         guard fileManager.isExistingDirectory(directoryPath) else {
             print("Invalid or not existing directory: \(directoryPath)")
@@ -64,10 +61,12 @@ struct ReadMe {
         return nil
     }
 
-
     private func readFile(atPath path: String) -> String? {
         do {
-            let contents = try String(contentsOfFile: path.replacingOccurrences(of: "%20", with: " "), encoding: .utf8)
+            let contents = try String(
+                contentsOfFile: path.replacing("%20", with: " "),
+                encoding: .utf8
+            )
             return contents
         } catch {
             print("Error reading file: \(error)")

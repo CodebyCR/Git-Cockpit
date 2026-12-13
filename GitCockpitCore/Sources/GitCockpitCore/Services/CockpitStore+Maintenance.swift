@@ -1,0 +1,28 @@
+import Foundation
+
+extension CockpitStore {
+    /// Deletes projects of local clones that the latest scan no longer found,
+    /// as long as nothing was stored for them (no notes, cards or tags).
+    /// Projects with content are kept so nothing the user wrote gets lost.
+    /// - Returns: The number of deleted projects.
+    @discardableResult
+    public func pruneUnusedLocalRepositories(keeping localPaths: Set<String>) throws -> Int {
+        try database.transaction {
+            let candidates = try database.query("""
+                SELECT w.id, w.local_path FROM repository_wrapper w
+                WHERE w.local_path IS NOT NULL
+                  AND trim(w.notes) = ''
+                  AND NOT EXISTS (SELECT 1 FROM card c WHERE c.repository_id = w.id)
+                  AND NOT EXISTS (SELECT 1 FROM repository_tag t WHERE t.repository_id = w.id);
+                """)
+            var deleted = 0
+            for row in candidates {
+                guard let id = row.int64("id"), let path = row.string("local_path"),
+                      !localPaths.contains(path)
+                else { continue }
+                deleted += try database.run("DELETE FROM repository_wrapper WHERE id = ?;", [id])
+            }
+            return deleted
+        }
+    }
+}

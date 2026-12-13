@@ -5,7 +5,6 @@
 //
 
 import Foundation
-import SwiftData
 import SwiftUI
 
 struct RepoGridView: View {

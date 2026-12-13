@@ -96,7 +96,7 @@ struct GitChangelog {
     ///   - tag: Der Name des Tags.
     ///   - url: Die URL des Git-Repos.
     ///   - completion: Ein Handler, der mit der Beschreibung des Tags aufgerufen wird.
-    func getTagDescription(forTag tag: String, fromURL url: URL, completion: @escaping (String?) -> Void) {
+    func getTagDescription(forTag tag: String, fromURL url: URL, completion: @escaping @Sendable (String?) -> Void) {
         // Task zum Ausführen des `git show`-Befehls
         let task = Process()
         task.launchPath = "/usr/bin/git"
@@ -115,30 +115,18 @@ struct GitChangelog {
            return
         }
 
-        // Array zum Speichern der Beschreibungen
-        var descriptions: [String] = []
-
-        // Handler zum Lesen der Ausgabe des Befehls
-        pipe.fileHandleForReading.readabilityHandler = { fileHandle in
-            // Lesen der Ausgabe des Befehls
-            let data = fileHandle.availableData
-
-            let output = String(decoding: data, as: UTF8.self)
+        // Ausgabe im Hintergrund bis zum Ende lesen (kein geteilter, veränderlicher Zustand)
+        let output = pipe.fileHandleForReading
+        DispatchQueue.global(qos: .utility).async {
+            let data = output.readDataToEndOfFile()
+            let text = String(decoding: data, as: UTF8.self)
 
             // Parsen der Ausgabe und Extrahieren der Beschreibung
-            let tagDescription = output.components(separatedBy: "\n")
+            let tagDescription = text.components(separatedBy: "\n")
                 .first { $0.hasPrefix("Tag: ") }
                 .map { $0.replacingOccurrences(of: "Tag: ", with: "") }
 
-            if let description = tagDescription {
-                descriptions.append(description)
-            }
-        }
-
-        // Handler, der aufgerufen wird, wenn der Task beendet wurde
-        task.terminationHandler = { _ in
-            // Rückgabe der Beschreibung über den completion-Handler
-            completion(descriptions.first)
+            completion(tagDescription)
         }
     }
 
