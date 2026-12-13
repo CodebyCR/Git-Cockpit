@@ -74,9 +74,33 @@ public enum ReadmeRenderer {
     }
 
     private static func resource(_ name: String, _ fileExtension: String) -> String {
-        guard let url = Bundle.module.url(forResource: name, withExtension: fileExtension, subdirectory: "Resources"),
+        guard let url = resourceBundle?.url(forResource: name, withExtension: fileExtension, subdirectory: "Resources"),
               let text = try? String(contentsOf: url, encoding: .utf8)
         else { return "" }
         return text
     }
+
+    /// The package's resource bundle. Deliberately not `Bundle.module`: its generated accessor
+    /// calls `fatalError` when the bundle is not where it expects it (seen in Xcode debug builds
+    /// with the debug dylib), which took the whole app down when the README inspector opened.
+    /// A missing bundle now only costs the styling.
+    private static let resourceBundle: Bundle? = {
+        let bundleName = "GitCockpitCore_GitCockpitCore.bundle"
+        let ownBundle = Bundle(for: BundleFinder.self)
+        let candidates: [URL?] = [
+            Bundle.main.resourceURL,                                // App: Contents/Resources
+            ownBundle.resourceURL,                                  // Framework / test bundle
+            Bundle.main.bundleURL,                                  // CLI / MCP: next to the binary
+            Bundle.main.executableURL?.deletingLastPathComponent(),
+            ownBundle.bundleURL.deletingLastPathComponent()         // `swift test`: next to the .xctest
+        ]
+        for case let directory? in candidates {
+            if let bundle = Bundle(url: directory.appendingPathComponent(bundleName)) {
+                return bundle
+            }
+        }
+        return nil
+    }()
+
+    private final class BundleFinder {}
 }
