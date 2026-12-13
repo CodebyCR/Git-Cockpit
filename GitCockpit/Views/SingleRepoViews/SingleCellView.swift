@@ -137,6 +137,10 @@ struct RepositoryActions: View {
 
         Button("Show in Finder", systemImage: "folder") { repository.showLocal() }
         Button("Open in Terminal", systemImage: "terminal") { repository.openInTerminal() }
+        Button("Move…", systemImage: "folder.badge.gearshape") {
+            dataStore.chooseDestinationAndMove(repository)
+        }
+        .disabled(dataStore.movingPaths.contains(repository.pathToRoot))
         if let url = repository.remoteWebURL {
             Button("Open Remote", systemImage: "safari") { NSWorkspace.shared.open(url) }
         }
