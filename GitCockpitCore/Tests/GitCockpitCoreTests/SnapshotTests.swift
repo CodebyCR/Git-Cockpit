@@ -17,7 +17,9 @@ struct SnapshotTests {
         let snapshot = try await store.snapshot()
 
         #expect(snapshot.searchPaths.map(\.path) == ["/Users/me/Code"])
-        #expect(snapshot.tags.map(\.name) == ["Swift"])
+        // The favorites tag is built in.
+        #expect(snapshot.tags.filter { !$0.isSystemTag }.map(\.name) == ["Swift"])
+        #expect(snapshot.tags.contains { $0.isFavorite })
         #expect(snapshot.repositories.map(\.localPath) == ["/Users/me/Code/Tool"])
         #expect(snapshot.repositoryTagIDs[project.id] == [tag.id])
         #expect(snapshot.cardCounts[project.id] == [.todo: 1, .done: 1])

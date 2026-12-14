@@ -17,6 +17,8 @@ public struct CockpitSnapshot: Sendable {
     public let repositoryTagIDs: [Int64: [Int64]]
     /// Card counts per status and project id.
     public let cardCounts: [Int64: [CardStatus: Int]]
+    /// Number of agent entries (handoffs, plans, …) per project id.
+    public let agentEntryCounts: [Int64: Int]
     /// `PRAGMA data_version` at the time of the read, to spot later commits of other processes.
     public let dataVersion: Int64
 }
@@ -39,14 +41,19 @@ extension CockpitStore {
     /// `@concurrent`: runs off the caller's actor. The connection is thread-safe.
     @concurrent
     public func snapshot() async throws -> CockpitSnapshot {
-        CockpitSnapshot(
-            searchPaths: try searchPaths(),
-            tags: try tags(),
-            repositories: try repositories(),
-            repositoryTagIDs: try repositoryTagIDs(),
-            cardCounts: try cardCounts(),
-            dataVersion: dataVersion()
-        )
+        // One read transaction: a scan or an MCP write committing halfway through must not leave
+        // e.g. tag assignments pointing at projects the snapshot doesn't contain.
+        try database.read {
+            CockpitSnapshot(
+                searchPaths: try searchPaths(),
+                tags: try tags(),
+                repositories: try repositories(),
+                repositoryTagIDs: try repositoryTagIDs(),
+                cardCounts: try cardCounts(),
+                agentEntryCounts: try agentEntryCounts(),
+                dataVersion: dataVersion()
+            )
+        }
     }
 
     /// Registers every scanned clone as a project and removes empty projects of clones that are

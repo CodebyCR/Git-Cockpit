@@ -12,6 +12,7 @@
 		177FF6107106054409446649 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD16FC553A949075F5D37BF0 /* SettingsView.swift */; };
 		1A9DF401EA30A7D7365B736B /* GitHubAccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B9E2DD6E981A78000D91C73 /* GitHubAccountView.swift */; };
 		43544928500B0D97CE37C454 /* ProjectBoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 028A9BF39AA749BA8419F814 /* ProjectBoardView.swift */; };
+		B1E7C1D2B3F4A5B6C7D8E9F1 /* AgentColumnView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9E7C1D2B3F4A5B6C7D8E9F0 /* AgentColumnView.swift */; };
 		631FA997CF8AC5A21F85DD07 /* CardEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73E1645E71C4C68A05E158A2 /* CardEditorView.swift */; };
 		855F9382D944D9ADF7DCADF6 /* GitCockpitCore in Frameworks */ = {isa = PBXBuildFile; productRef = D72D84A88697B34325034F08 /* GitCockpitCore */; };
 		8E181F392B645B71000229C5 /* GlobalGitConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E181F382B645B71000229C5 /* GlobalGitConfig.swift */; };
@@ -88,6 +89,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		A9E7C1D2B3F4A5B6C7D8E9F0 /* AgentColumnView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentColumnView.swift; sourceTree = "<group>"; };
 		028A9BF39AA749BA8419F814 /* ProjectBoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectBoardView.swift; sourceTree = "<group>"; };
 		4B9E2DD6E981A78000D91C73 /* GitHubAccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubAccountView.swift; sourceTree = "<group>"; };
 		4BDA80B9102D075569EC9553 /* AppDataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDataStore.swift; sourceTree = "<group>"; };
@@ -185,6 +187,7 @@
 			isa = PBXGroup;
 			children = (
 				028A9BF39AA749BA8419F814 /* ProjectBoardView.swift */,
+				A9E7C1D2B3F4A5B6C7D8E9F0 /* AgentColumnView.swift */,
 				A1B2C3D4E5F60718293A4B5C /* ProjectInsightsView.swift */,
 				C1D2E3F405162738495A6B7C /* InsightComponents.swift */,
 				73E1645E71C4C68A05E158A2 /* CardEditorView.swift */,
@@ -608,6 +611,7 @@
 			files = (
 				177FF6107106054409446649 /* SettingsView.swift in Sources */,
 				43544928500B0D97CE37C454 /* ProjectBoardView.swift in Sources */,
+				B1E7C1D2B3F4A5B6C7D8E9F1 /* AgentColumnView.swift in Sources */,
 				B1C2D3E4F5061728394A5B6C /* ProjectInsightsView.swift in Sources */,
 				D1E2F30415263748596A7B8C /* InsightComponents.swift in Sources */,
 				631FA997CF8AC5A21F85DD07 /* CardEditorView.swift in Sources */,

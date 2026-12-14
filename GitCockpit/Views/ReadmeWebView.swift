@@ -59,6 +59,12 @@ private struct ReadmeWebViewRepresentable: NSViewRepresentable {
     }
 
     static func dismantleNSView(_ webView: PassthroughWebView, coordinator: Coordinator) {
+        // The page may still post a height after SwiftUI tore the view down (switching repositories,
+        // closing the inspector). Writing that into the freed @State crashed inside the attribute graph
+        // during a scroll view commit, so the coordinator ignores everything from here on.
+        coordinator.isActive = false
+        coordinator.pendingHeight?.cancel()
+        webView.stopLoading()
         webView.configuration.userContentController.removeAllScriptMessageHandlers()
         webView.navigationDelegate = nil
     }
@@ -68,6 +74,11 @@ private struct ReadmeWebViewRepresentable: NSViewRepresentable {
         var height: Binding<CGFloat>
         let assets = RepositoryAssetHandler()
         private var loaded: (markdown: String, base: URL)?
+        /// False once the view is dismantled; late messages from the page are dropped.
+        var isActive = true
+        /// The last reported height waits for the next main-actor turn, so it never lands in the
+        /// middle of a SwiftUI update or scroll commit, and a burst of reports causes one update.
+        var pendingHeight: Task<Void, Never>?
 
         init(height: Binding<CGFloat>) {
             self.height = height
@@ -87,11 +98,16 @@ private struct ReadmeWebViewRepresentable: NSViewRepresentable {
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             switch message.name {
             case "height":
-                guard let value = message.body as? Double, value > 0 else { return }
-                let newHeight = CGFloat(value)
-                if abs(height.wrappedValue - newHeight) > 0.5 { height.wrappedValue = newHeight }
+                guard isActive, let value = message.body as? Double, value.isFinite, value > 0 else { return }
+                let newHeight = CGFloat(value.rounded(.up))
+                pendingHeight?.cancel()
+                pendingHeight = Task { @MainActor [weak self] in
+                    await Task.yield()
+                    guard let self, self.isActive, !Task.isCancelled else { return }
+                    if abs(self.height.wrappedValue - newHeight) > 0.5 { self.height.wrappedValue = newHeight }
+                }
             case "copy":
-                guard let text = message.body as? String else { return }
+                guard isActive, let text = message.body as? String else { return }
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(text, forType: .string)
             default:

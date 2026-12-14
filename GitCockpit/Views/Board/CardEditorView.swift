@@ -148,3 +148,36 @@ struct CardEditorView: View {
         }
     }
 }
+
+// MARK: - Shared board pieces
+
+struct IssueBadge: View {
+    let number: Int
+    let state: IssueState?
+    let url: URL?
+
+    var body: some View {
+        let isClosed = state == .closed
+        let label = Label("#\(number)", systemImage: isClosed ? "checkmark.circle.fill" : "smallcircle.filled.circle")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(isClosed ? .purple : .green)
+
+        if let url {
+            Link(destination: url) { label }
+                .help(isClosed ? "Closed issue on GitHub" : "Open issue on GitHub")
+        } else {
+            label
+        }
+    }
+}
+
+extension CardStatus {
+    var tint: Color {
+        switch self {
+        case .backlog: .gray
+        case .todo: .blue
+        case .inProgress: .orange
+        case .done: .green
+        }
+    }
+}

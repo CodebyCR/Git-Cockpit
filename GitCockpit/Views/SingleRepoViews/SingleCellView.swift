@@ -136,6 +136,14 @@ struct RepositoryActions: View {
 
         Divider()
 
+        if dataStore.isFavorite(repository) {
+            Button("Remove from Favorites", systemImage: "star.slash") { dataStore.toggleFavorite(repository) }
+        } else {
+            Button("Add to Favorites", systemImage: "star") { dataStore.toggleFavorite(repository) }
+        }
+
+        Divider()
+
         Button("Show in Finder", systemImage: "folder") { repository.showLocal() }
         Button("Open in Terminal", systemImage: "terminal") { repository.openInTerminal() }
         Button("Move…", systemImage: "folder.badge.gearshape") {

@@ -72,7 +72,24 @@ private struct RepositoryDetails: View {
                     .lineLimit(2)
                     .truncationMode(.middle)
             }
+            Spacer(minLength: 0)
+            favoriteButton
         }
+    }
+
+    private var favoriteButton: some View {
+        let isFavorite = dataStore.isFavorite(repository)
+        return Button {
+            dataStore.toggleFavorite(repository)
+        } label: {
+            Image(systemName: isFavorite ? "star.fill" : "star")
+                .font(.title3)
+                .foregroundStyle(isFavorite ? AnyShapeStyle(.yellow) : AnyShapeStyle(.secondary))
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .buttonStyle(.borderless)
+        .help(isFavorite ? "Remove from Favorites" : "Add to Favorites")
+        .accessibilityLabel(isFavorite ? Text("Remove from Favorites") : Text("Add to Favorites"))
     }
 
     private var actions: some View {

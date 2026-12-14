@@ -11,7 +11,7 @@ import GitCockpitCore
 
 public final class MCPServer {
     public static let serverName = "gitcockpit"
-    public static let serverVersion = "0.1.0"
+    public static let serverVersion = "0.2.0"
     static let supportedProtocolVersions = ["2025-06-18", "2025-03-26", "2024-11-05"]
 
     private let store: CockpitStore
@@ -60,6 +60,10 @@ public final class MCPServer {
             result = .success(["tools": Self.tools.map(\.definition)])
         case "tools/call":
             result = await callTool(params)
+        case "prompts/list":
+            result = .success(["prompts": Self.prompts.map(\.definition)])
+        case "prompts/get":
+            result = getPrompt(params)
         case let notification where notification.hasPrefix("notifications/"):
             return nil
         default:
@@ -85,13 +89,25 @@ public final class MCPServer {
 
         return [
             "protocolVersion": version,
-            "capabilities": ["tools": ["listChanged": false]],
+            "capabilities": ["tools": ["listChanged": false], "prompts": ["listChanged": false]],
             "serverInfo": ["name": Self.serverName, "version": Self.serverVersion],
             "instructions": """
             Git Cockpit manages the user's git repositories as projects. Each project has free-form notes \
             and a kanban board (columns: backlog, todo, in_progress, done). Cards can be turned into GitHub \
             issues; moving a linked card to "done" closes the issue. Reference projects by id, owner/repo, \
             local path or name (use list_projects first).
+
+            Agents column: every board also has a column for agents. When you start working on a project, \
+            call get_project: it returns the latest handoff a previous session left. While working, keep a \
+            'status' or 'plan' entry up to date with write_agent_entry; before you stop, write a 'handoff' entry \
+            (what was done, what is open, next steps, pitfalls) and link it to the card you worked on. \
+            Pass your session id or link as 'session' so a human can jump back in.
+
+            Duplicate clones: find_duplicates says which clone to keep (recommended_keep) and, per clone, \
+            whether deleting it loses anything (safe_to_remove, blockers). Never delete a clone whose \
+            safe_to_remove is not true, and ask the user before deleting anything.
+
+            The prompts start_work, handoff and clean_up_duplicates describe these workflows step by step.
             """
         ]
     }
@@ -170,17 +186,28 @@ public final class MCPServer {
         case "list_projects":
             let query = arguments.string("query")?.lowercased()
             let counts = try store.cardCounts()
+            let favoriteIDs = try favoriteProjectIDs()
+            let favoritesOnly = arguments.bool("favorites_only") ?? false
             let projects = try store.repositories().filter { project in
+                if favoritesOnly, !favoriteIDs.contains(project.id) { return false }
                 guard let query, !query.isEmpty else { return true }
                 return [project.name, project.localPath, project.githubFullName]
                     .compactMap { $0?.lowercased() }
                     .contains { $0.contains(query) }
             }
-            return try encode(projects.map { ProjectSummary($0, counts: counts[$0.id] ?? [:]) })
+            return try encode(projects.map {
+                ProjectSummary($0, counts: counts[$0.id] ?? [:], favorite: favoriteIDs.contains($0.id))
+            })
 
         case "get_project":
             let project = try store.findRepository(try arguments.requiredString("project"))
-            return try encode(ProjectBoard(project, cards: try store.cards(repositoryID: project.id)))
+            return try encode(ProjectBoard(
+                project,
+                cards: try store.cards(repositoryID: project.id),
+                agentEntries: try store.agentEntries(repositoryID: project.id, limit: 20),
+                latestHandoff: try store.latestHandoff(repositoryID: project.id),
+                favorite: try isFavorite(project.id)
+            ))
 
         case "add_card":
             let project = try store.findRepository(try arguments.requiredString("project"))
@@ -242,8 +269,14 @@ public final class MCPServer {
             ))
 
         case "find_duplicates":
-            let reports = try DuplicateReport.make(store: store, includeGitState: arguments.bool("include_git_state") ?? true)
-            return reports.isEmpty ? "No repository is cloned more than once." : try encode(reports)
+            let projectID = try arguments.string("project").map { try store.findRepository($0).id }
+            let reports = try DuplicateReport.make(
+                store: store, includeGitState: arguments.bool("include_git_state") ?? true, projectID: projectID
+            )
+            if reports.isEmpty {
+                return projectID == nil ? "No repository is cloned more than once." : "This project has no other clone."
+            }
+            return try encode(reports)
 
         case "project_stats":
             let path: String
@@ -270,6 +303,35 @@ public final class MCPServer {
         case "move_repository":
             return try moveRepository(arguments)
 
+        case "write_agent_entry":
+            return try encode(try writeAgentEntry(arguments))
+
+        case "list_agent_entries":
+            let project = try store.findRepository(try arguments.requiredString("project"))
+            let entries = try store.agentEntries(
+                repositoryID: project.id,
+                kind: try arguments.agentKind("kind"),
+                cardID: arguments.int("card_id"),
+                limit: Int(arguments.int("limit") ?? 50)
+            )
+            if arguments.bool("include_content") ?? false { return try encode(entries) }
+            return try encode(entries.map(AgentEntrySummary.init))
+
+        case "read_agent_entry":
+            return try encode(try store.agentEntry(id: try arguments.requiredInt("entry_id")))
+
+        case "delete_agent_entry":
+            let id = try arguments.requiredInt("entry_id")
+            try store.deleteAgentEntry(id: id)
+            return "Deleted agent entry #\(id)."
+
+        case "set_favorite":
+            let project = try store.findRepository(try arguments.requiredString("project"))
+            let favorite = arguments.bool("favorite") ?? true
+            try store.setFavorite(favorite, forRepository: project.id)
+            let tag = try store.favoriteTag()
+            return favorite ? "\(project.name) is tagged '\(tag.name)'." : "\(project.name) is no longer tagged '\(tag.name)'."
+
         default:
             throw CockpitError.invalidInput("Unknown tool \(name)")
         }
@@ -291,6 +353,44 @@ public final class MCPServer {
             addedLocation: result.addedSearchPath,
             project: ProjectSummary(result.repository, counts: counts[result.repository.id] ?? [:])
         ))
+    }
+
+    /// `write_agent_entry`: creates an entry, or updates it when `entry_id` is given.
+    private func writeAgentEntry(_ arguments: Arguments) throws -> AgentEntry {
+        let format = try arguments.agentFormat("format")
+        if let id = arguments.int("entry_id") {
+            let cardID: Int64?? = arguments.has("card_id") ? .some(arguments.int("card_id")) : .none
+            return try store.updateAgentEntry(
+                id: id,
+                kind: try arguments.agentKind("kind"),
+                title: arguments.string("title"),
+                content: arguments.string("content"),
+                format: format,
+                cardID: cardID,
+                agent: arguments.string("agent"),
+                session: arguments.string("session")
+            )
+        }
+        let project = try store.findRepository(try arguments.requiredString("project"))
+        return try store.addAgentEntry(
+            repositoryID: project.id,
+            kind: try arguments.agentKind("kind") ?? .handoff,
+            title: try arguments.requiredString("title"),
+            content: arguments.string("content") ?? "",
+            format: format ?? .markdown,
+            cardID: arguments.int("card_id"),
+            agent: arguments.string("agent"),
+            session: arguments.string("session")
+        )
+    }
+
+    private func favoriteProjectIDs() throws -> Set<Int64> {
+        let favorite = try store.favoriteTag().id
+        return Set(try store.repositoryTagIDs().filter { $0.value.contains(favorite) }.keys)
+    }
+
+    private func isFavorite(_ projectID: Int64) throws -> Bool {
+        try favoriteProjectIDs().contains(projectID)
     }
 
     // MARK: - Helpers
@@ -320,6 +420,9 @@ struct Arguments {
 
     func string(_ key: String) -> String? { values[key] as? String }
 
+    /// True if the key is present, even with a null value.
+    func has(_ key: String) -> Bool { values[key] != nil }
+
     func int(_ key: String) -> Int64? {
         if let number = values[key] as? NSNumber { return number.int64Value }
         if let text = values[key] as? String { return Int64(text) }
@@ -344,6 +447,24 @@ struct Arguments {
         return value
     }
 
+    func agentKind(_ key: String) throws -> AgentEntryKind? {
+        guard let raw = string(key) else { return nil }
+        guard let kind = AgentEntryKind(rawValue: raw) else {
+            let allowed = AgentEntryKind.allCases.map(\.rawValue).joined(separator: ", ")
+            throw CockpitError.invalidInput("Invalid kind '\(raw)'. Allowed: \(allowed).")
+        }
+        return kind
+    }
+
+    func agentFormat(_ key: String) throws -> AgentEntryFormat? {
+        guard let raw = string(key) else { return nil }
+        guard let format = AgentEntryFormat(rawValue: raw) else {
+            let allowed = AgentEntryFormat.allCases.map(\.rawValue).joined(separator: ", ")
+            throw CockpitError.invalidInput("Invalid format '\(raw)'. Allowed: \(allowed).")
+        }
+        return format
+    }
+
     func status(_ key: String) throws -> CardStatus? {
         guard let raw = string(key) else { return nil }
         guard let status = CardStatus(rawValue: raw) else {
@@ -362,13 +483,15 @@ struct ProjectSummary: Encodable {
     let localPath: String?
     let githubFullName: String?
     let cardCounts: [String: Int]
+    let favorite: Bool?
 
-    init(_ project: RepositoryWrapper, counts: [CardStatus: Int]) {
+    init(_ project: RepositoryWrapper, counts: [CardStatus: Int], favorite: Bool? = nil) {
         id = project.id
         name = project.name
         localPath = project.localPath
         githubFullName = project.githubFullName
         cardCounts = Dictionary(uniqueKeysWithValues: CardStatus.allCases.map { ($0.rawValue, counts[$0] ?? 0) })
+        self.favorite = favorite
     }
 }
 
@@ -376,12 +499,43 @@ struct ProjectBoard: Encodable {
     let project: ProjectSummary
     let notes: String
     let columns: [String: [Card]]
+    /// The agents column, newest first, without content (use read_agent_entry).
+    let agents: [AgentEntrySummary]
+    /// Full text of the newest handoff: where the last session left off.
+    let latestHandoff: AgentEntry?
 
-    init(_ project: RepositoryWrapper, cards: [Card]) {
+    init(_ project: RepositoryWrapper, cards: [Card], agentEntries: [AgentEntry], latestHandoff: AgentEntry?, favorite: Bool) {
         let grouped = Dictionary(grouping: cards, by: \.status)
-        self.project = ProjectSummary(project, counts: grouped.mapValues(\.count))
+        self.project = ProjectSummary(project, counts: grouped.mapValues(\.count), favorite: favorite)
         notes = project.notes
         columns = Dictionary(uniqueKeysWithValues: CardStatus.allCases.map { ($0.rawValue, grouped[$0] ?? []) })
+        agents = agentEntries.map(AgentEntrySummary.init)
+        self.latestHandoff = latestHandoff
+    }
+}
+
+/// An agent entry without its content.
+struct AgentEntrySummary: Encodable {
+    let id: Int64
+    let kind: AgentEntryKind
+    let title: String
+    let format: AgentEntryFormat
+    let cardId: Int64?
+    let agent: String?
+    let session: String?
+    let updatedAt: Date
+    let length: Int
+
+    init(_ entry: AgentEntry) {
+        id = entry.id
+        kind = entry.kind
+        title = entry.title
+        format = entry.format
+        cardId = entry.cardID
+        agent = entry.agent
+        session = entry.session
+        updatedAt = entry.updatedAt
+        length = entry.content.count
     }
 }
 
@@ -420,14 +574,20 @@ extension MCPServer {
             name: "list_projects",
             title: "List projects",
             description: "Lists all projects (local clones and/or GitHub repositories) with their card counts.",
-            properties: ["query": ["type": "string", "description": "Optional case-insensitive filter on name, path or owner/repo."]],
+            properties: [
+                "query": ["type": "string", "description": "Optional case-insensitive filter on name, path or owner/repo."],
+                "favorites_only": ["type": "boolean", "description": "Only projects tagged as favorite."]
+            ],
             required: [],
             readOnly: true
         ),
         Tool(
             name: "get_project",
             title: "Get project board",
-            description: "Returns a project's notes and all kanban cards grouped by column.",
+            description: """
+                Returns a project's notes, all kanban cards grouped by column, the agents column (entries without \
+                content) and the full latest handoff. Call this first when you start working on a project.
+                """,
             properties: ["project": projectProperty],
             required: ["project"],
             readOnly: true
@@ -510,9 +670,12 @@ extension MCPServer {
             description: """
                 Lists repositories that are cloned more than once (same origin remote) with the state of every \
                 clone: branch, HEAD commit, last commit, ahead/behind its tracking branch and uncommitted changes. \
-                'diverged' is true when the clones are on different commits.
+                'diverged' is true when the clones are on different commits. 'recommended_keep' is the project id of \
+                the clone to keep; per clone, 'safe_to_remove' says whether deleting it loses nothing and 'blockers' \
+                lists what would be lost (uncommitted/unpushed work, cards, notes, agent entries). 'advice' sums it up.
                 """,
             properties: [
+                "project": ["type": "string", "description": "Only the clones of this project (id, owner/repo, path or name)."],
                 "include_git_state": ["type": "boolean", "description": "Read branch/commit state via git. Defaults to true."]
             ],
             required: [],
@@ -557,6 +720,73 @@ extension MCPServer {
             ],
             required: [],
             readOnly: true
+        ),
+        Tool(
+            name: "write_agent_entry",
+            title: "Write agent entry",
+            description: """
+                Stores a file in the project's agents column: a handoff (where the work stands and what comes next), \
+                plan, status (intermediate state), report or note. Pass 'entry_id' to update an existing entry \
+                instead of creating one (e.g. keep one status entry current). Link it to the card you work on.
+                """,
+            properties: [
+                "project": projectProperty,
+                "entry_id": ["type": "integer", "description": "Update this entry instead of creating a new one."],
+                "kind": agentKindProperty,
+                "title": ["type": "string"],
+                "content": ["type": "string", "description": "The file content (Markdown by default)."],
+                "format": ["type": "string", "enum": AgentEntryFormat.allCases.map(\.rawValue), "description": "Defaults to 'markdown'. 'json' is validated."],
+                "card_id": ["type": ["integer", "null"], "description": "Card the work belongs to. null unlinks (on update)."],
+                "agent": ["type": "string", "description": "Who writes, e.g. 'Claude Code'."],
+                "session": ["type": "string", "description": "Session id or link, so a human can jump back in."]
+            ],
+            required: []
+        ),
+        Tool(
+            name: "list_agent_entries",
+            title: "List agent entries",
+            description: "Lists the agents column of a project, newest first. Without include_content only titles and metadata.",
+            properties: [
+                "project": projectProperty,
+                "kind": agentKindProperty,
+                "card_id": ["type": "integer", "description": "Only entries linked to this card."],
+                "include_content": ["type": "boolean", "description": "Defaults to false."],
+                "limit": ["type": "integer", "description": "Defaults to 50."]
+            ],
+            required: ["project"],
+            readOnly: true
+        ),
+        Tool(
+            name: "read_agent_entry",
+            title: "Read agent entry",
+            description: "Returns one agent entry with its full content.",
+            properties: ["entry_id": ["type": "integer"]],
+            required: ["entry_id"],
+            readOnly: true
+        ),
+        Tool(
+            name: "delete_agent_entry",
+            title: "Delete agent entry",
+            description: "Deletes an entry from the agents column.",
+            properties: ["entry_id": ["type": "integer"]],
+            required: ["entry_id"],
+            destructive: true
+        ),
+        Tool(
+            name: "set_favorite",
+            title: "Set favorite",
+            description: "Adds a project to the favorites (built-in tag) or removes it.",
+            properties: [
+                "project": projectProperty,
+                "favorite": ["type": "boolean", "description": "Defaults to true."]
+            ],
+            required: ["project"]
         )
+    ] }
+
+    private static var agentKindProperty: [String: Any] { [
+        "type": "string",
+        "enum": AgentEntryKind.allCases.map(\.rawValue),
+        "description": "handoff (default on create), plan, status, report or note."
     ] }
 }

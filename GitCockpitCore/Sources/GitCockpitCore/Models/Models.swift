@@ -16,14 +16,23 @@ public struct Tag: Identifiable, Hashable, Codable, Sendable {
     public let red: Double
     public let green: Double
     public let blue: Double
+    /// Set for tags the app relies on (`Tag.favoriteKey`). They can be renamed, but not deleted.
+    public let systemKey: String?
 
-    public init(id: Int64, name: String, red: Double, green: Double, blue: Double) {
+    public init(id: Int64, name: String, red: Double, green: Double, blue: Double, systemKey: String? = nil) {
         self.id = id
         self.name = name
         self.red = red
         self.green = green
         self.blue = blue
+        self.systemKey = systemKey
     }
+
+    /// `systemKey` of the favorites tag, which every database has.
+    public static let favoriteKey = "favorite"
+
+    public var isFavorite: Bool { systemKey == Self.favoriteKey }
+    public var isSystemTag: Bool { systemKey != nil }
 }
 
 /// A project: a local clone and/or a GitHub repository, with notes and a kanban board.
@@ -79,6 +88,62 @@ public struct Card: Identifiable, Hashable, Codable, Sendable {
     public var hasIssue: Bool { issueNumber != nil }
 }
 
+// MARK: - Agents column
+
+/// What an agent left on the board.
+public enum AgentEntryKind: String, CaseIterable, Codable, Sendable, Identifiable {
+    /// Where the work stands and what to do next, for the next session or a human.
+    case handoff
+    /// A plan before or during the work.
+    case plan
+    /// Intermediate state of running work.
+    case status
+    /// Result of finished work (review, analysis, test run, …).
+    case report
+    /// Anything else.
+    case note
+
+    public var id: Self { self }
+
+    public var title: String {
+        switch self {
+        case .handoff: "Handoff"
+        case .plan: "Plan"
+        case .status: "Status"
+        case .report: "Report"
+        case .note: "Note"
+        }
+    }
+}
+
+public enum AgentEntryFormat: String, CaseIterable, Codable, Sendable {
+    case markdown, json, text
+}
+
+/// A file an agent (e.g. Claude Code via MCP) stored in a project's agents column.
+public struct AgentEntry: Identifiable, Hashable, Codable, Sendable {
+    public let id: Int64
+    public let repositoryID: Int64
+    /// The card the agent worked on, if any. Cleared when the card is deleted.
+    public var cardID: Int64?
+    public var kind: AgentEntryKind
+    public var title: String
+    public var content: String
+    public var format: AgentEntryFormat
+    /// Who wrote it, e.g. "Claude Code".
+    public var agent: String?
+    /// Session id or link to the session, so a human can jump back into it.
+    public var session: String?
+    public var createdAt: Date
+    public var updatedAt: Date
+
+    /// `session` if it is a URL (e.g. a claude.ai link).
+    public var sessionURL: URL? {
+        guard let session, let url = URL(string: session), url.scheme?.hasPrefix("http") == true else { return nil }
+        return url
+    }
+}
+
 public enum CockpitError: LocalizedError, Equatable {
     case notFound(String)
     case invalidInput(String)
@@ -86,6 +151,7 @@ public enum CockpitError: LocalizedError, Equatable {
     case missingGitHubRepository(String)
     case missingToken
     case issueSyncFailed(String)
+    case protectedTag(String)
 
     public var errorDescription: String? {
         switch self {
@@ -98,6 +164,8 @@ public enum CockpitError: LocalizedError, Equatable {
             "No GitHub token available. Sign in within Git Cockpit or set GITHUB_TOKEN."
         case .issueSyncFailed(let message):
             "The card was saved, but syncing the GitHub issue failed: \(message)"
+        case .protectedTag(let name):
+            "The tag '\(name)' is built in and cannot be deleted. It can be renamed."
         }
     }
 }
