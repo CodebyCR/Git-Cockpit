@@ -1,0 +1,81 @@
+---
+name: gitcockpit
+description: Work with Git Cockpit, the user's repository manager with a kanban board per project. Use when the user mentions Git Cockpit, its board, backlog, cards, handoffs or agents column, asks to pick up or continue work on a project ("take the first cards from the backlog", "continue where the last session stopped"), wants a handoff written for the next session, or wants duplicate clones of a repository found or cleaned up.
+---
+
+# Git Cockpit
+
+Git Cockpit keeps every local clone and GitHub repository as a **project** with notes, a kanban
+board (`backlog`, `todo`, `in_progress`, `done`) and an **agents column** for files agents leave
+behind (handoffs, plans, status, reports). The app, the `gitcockpit` CLI and the MCP server share one
+SQLite database, so anything written here shows up in the app right away.
+
+Use the MCP server `gitcockpit` (tools `mcp__gitcockpit__*`). If it is not connected, the same data is
+reachable via the CLI: `gitcockpit list | agents <project> | agents show <id> | duplicates [<project>] | search`.
+Run `gitcockpit help` for everything else.
+
+Projects are referenced by id, `owner/repo`, local path or name. For the current repository, the
+working directory path works.
+
+## Start of a session: pick up where the last one stopped
+
+1. `get_project` with the repository path. Read `latest_handoff` first. It is the previous session's
+   note on what is done, what is open and what comes next. Open older entries in `agents` with
+   `read_agent_entry` only when they matter.
+2. Take the requested cards. "The first N from the backlog" means the lowest `position` values in
+   `backlog`. Move a card to `in_progress` with `update_card` when you start on it.
+3. Card bodies are written by the user, often in German and in note form. Read them as intent, not as
+   a spec, and ask when a card is genuinely ambiguous.
+
+## While working
+
+- Before larger changes, write a `plan` entry with `write_agent_entry` (`card_id`, `agent`, `session`).
+- Keep **one** `status` entry current: create it once, then update it with `entry_id` instead of
+  adding new ones.
+- When a card is finished, move it to `done` (this closes a linked GitHub issue). Don't move cards to
+  `done` that are only partly finished; say what is missing in the handoff.
+- New findings that are out of scope become new `backlog` cards (`add_card`), not silent extra work.
+
+## End of a session: handoff
+
+Always write a `handoff` entry before stopping (`write_agent_entry`, kind `handoff`, Markdown):
+
+```markdown
+## Done
+What changed: files, commits, branch, PR.
+## Open
+What is unfinished or failing, with the exact error.
+## Next steps
+Ordered list the next session can start with.
+## Pitfalls
+What cost time; decisions that must not be undone.
+```
+
+Set `agent` (e.g. "Claude Code") and `session` (session id or link), and link `card_id` if the work
+belongs to one card. For several cards, write one handoff for the session and name the cards in it.
+
+## Duplicate clones
+
+`find_duplicates` (optionally with `project`) groups clones of the same upstream and decides for you:
+
+- `recommended_keep`: project id of the clone to keep (board data first, then local work, then the
+  newest commit).
+- per clone, `safe_to_remove` is true only if deleting the folder loses nothing: no uncommitted changes,
+  no unpushed commits on any branch, no stashes, no cards, notes or agent entries. `blockers` lists
+  what would be lost.
+- `advice`: one-line summary.
+
+Never delete a clone whose `safe_to_remove` is not true, and never delete anything without the
+user's explicit OK. Show a table first (path, branch, last commit, safe, blockers). Move the
+trash-bound folder to the Trash rather than `rm -rf`. Git Cockpit drops the empty project on its next
+scan.
+
+## Favorites
+
+Every database has a built-in favorites tag (it can be renamed, not deleted). `set_favorite` adds or
+removes a project, and `list_projects` with `favorites_only` lists them.
+
+## MCP prompts
+
+The server also offers the workflows above as prompts: `start_work`, `handoff`,
+`clean_up_duplicates` (in Claude Code: `/mcp__gitcockpit__start_work` etc.).

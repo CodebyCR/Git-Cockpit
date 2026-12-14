@@ -77,6 +77,19 @@ struct NavigationManagerView: View {
                     .badge(dataStore.repositories.count)
                     .tag(SidebarSelection.allRepositories)
 
+                // The built-in favorites tag, always at hand; it is left out of the tag list below.
+                if let favorite = dataStore.favoriteTag {
+                    Label(favorite.name, systemImage: "star")
+                        .badge(dataStore.usageCount(of: favorite))
+                        .tag(SidebarSelection.tag(favorite.id))
+                        .dropDestination(for: String.self) { paths, _ in
+                            // Every path is tagged (no short-circuit), the drop succeeds if any of them was.
+                            let results = paths.map { dataStore.addTag(favorite, toRepositoryAt: $0) }
+                            return results.contains(true)
+                        }
+                        .help("Drop repositories here to add them to the favorites")
+                }
+
                 Label("GitHub", systemImage: "cloud")
                     .badge(gitHub.repositories.count)
                     .tag(SidebarSelection.gitHub)
@@ -107,7 +120,7 @@ struct NavigationManagerView: View {
             }
 
             Section("Tags") {
-                if !dataStore.tags.isEmpty {
+                if dataStore.tags.contains(where: { !$0.isFavorite }) {
                     SidebarTagList(selection: $selection)
                         .environment(dataStore)
                 }
@@ -171,6 +184,7 @@ private struct SidebarTagList: View {
     /// Tags by how many repositories carry them, descending; equal counts alphabetically.
     private var sortedTags: [(tag: TagModel, count: Int)] {
         dataStore.tags
+            .filter { !$0.isFavorite }  // listed under Library
             .map { (tag: $0, count: dataStore.usageCount(of: $0)) }
             .sorted {
                 $0.count != $1.count
@@ -218,11 +232,17 @@ private struct SidebarTagRow: View {
                 Text(tag.name)
                     .lineLimit(1)
             } icon: {
-                Circle()
-                    .fill(tag.color.color)
-                    // A rim keeps very dark or very light tag colors visible on any sidebar background.
-                    .overlay(Circle().strokeBorder(Color.primary.opacity(0.45), lineWidth: 1))
-                    .frame(width: 11, height: 11)
+                if tag.isFavorite {
+                    Image(systemName: "star.fill")
+                        .foregroundStyle(tag.color.color)
+                        .font(.system(size: 11))
+                } else {
+                    Circle()
+                        .fill(tag.color.color)
+                        // A rim keeps very dark or very light tag colors visible on any sidebar background.
+                        .overlay(Circle().strokeBorder(Color.primary.opacity(0.45), lineWidth: 1))
+                        .frame(width: 11, height: 11)
+                }
             }
             Spacer(minLength: 0)
             Text(count, format: .number)
@@ -244,12 +264,15 @@ private struct SidebarTagRow: View {
         .help("Drop repositories here to tag them with “\(tag.name)”")
         .contextMenu {
             Button("Edit Tag…", systemImage: "pencil") { isEditing = true }
-            Divider()
-            Button("Delete Tag", systemImage: "trash", role: .destructive) {
-                if dataStore.usageCount(of: tag) > 0 {
-                    isConfirmingDelete = true
-                } else {
-                    dataStore.deleteTag(tag)
+            // The favorites tag is built in: it can be renamed, not deleted.
+            if !tag.isSystemTag {
+                Divider()
+                Button("Delete Tag", systemImage: "trash", role: .destructive) {
+                    if dataStore.usageCount(of: tag) > 0 {
+                        isConfirmingDelete = true
+                    } else {
+                        dataStore.deleteTag(tag)
+                    }
                 }
             }
         }

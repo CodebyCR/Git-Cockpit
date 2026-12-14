@@ -59,6 +59,30 @@ enum Schema {
 
         CREATE INDEX card_board ON card (repository_id, status, position);
         CREATE INDEX repository_github ON repository_wrapper (github_full_name);
+        """,
+        // v2: built-in tags (favorites) and the agents column of the board.
+        """
+        -- Marks tags the app relies on (e.g. 'favorite'). Such tags can be renamed, not deleted.
+        ALTER TABLE tag ADD COLUMN system_key TEXT;
+        CREATE UNIQUE INDEX tag_system_key ON tag (system_key) WHERE system_key IS NOT NULL;
+
+        -- Files agents (e.g. Claude Code via MCP) leave on a project's board: handoff notes,
+        -- plans, intermediate states, reports. A later session or a human picks up from there.
+        CREATE TABLE agent_entry (
+            id             INTEGER PRIMARY KEY,
+            repository_id  INTEGER NOT NULL REFERENCES repository_wrapper(id) ON DELETE CASCADE,
+            card_id        INTEGER REFERENCES card(id) ON DELETE SET NULL,
+            kind           TEXT NOT NULL CHECK (kind IN ('handoff', 'plan', 'status', 'report', 'note')),
+            title          TEXT NOT NULL,
+            content        TEXT NOT NULL DEFAULT '',
+            format         TEXT NOT NULL DEFAULT 'markdown' CHECK (format IN ('markdown', 'json', 'text')),
+            agent          TEXT,
+            session        TEXT,
+            created_at     REAL NOT NULL,
+            updated_at     REAL NOT NULL
+        );
+
+        CREATE INDEX agent_entry_project ON agent_entry (repository_id, updated_at);
         """
     ]
 

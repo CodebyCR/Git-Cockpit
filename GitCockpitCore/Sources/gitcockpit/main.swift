@@ -25,6 +25,8 @@ func tildePath(_ path: String) -> String { (path as NSString).abbreviatingWithTi
 
 func relative(_ date: Date?) -> String {
     guard let date else { return "–" }
+    // The formatter says "in 0 seconds" for timestamps written a moment ago.
+    if abs(date.timeIntervalSinceNow) < 60 { return "just now" }
     return RelativeDateTimeFormatter().localizedString(for: date, relativeTo: .now)
 }
 
@@ -40,7 +42,12 @@ COMMANDS
   clone <url|owner/repo> [--into <folder>]
                                       git clone, then add the new repository
   move <path|project> <folder>        Move a repository into a folder; board, notes and tags follow
-  duplicates [--json] [--no-git]      Repositories cloned more than once and the state of each clone
+  duplicates [<project>] [--json] [--no-git]
+                                      Repositories cloned more than once, the state of each clone,
+                                      which one to keep and which can be removed safely
+  agents <project> [--json]           The agents column: handoffs, plans, status, reports
+  agents show <id>                    One agent entry with its content
+  favorite <project> [--off]          Add a project to the favorites (or remove it)
   search <query> [--json]             Search projects, tags, cards and notes (#tag: tags only)
   stats [<path|project>] [--json] [--history]
                                       Languages, lines of code and TODOs (via Project-Info)
@@ -187,8 +194,9 @@ do {
     }
 }
 
-@MainActor func duplicates(json: Bool, readGit: Bool) throws {
-    let reports = try DuplicateReport.make(store: store, includeGitState: readGit)
+@MainActor func duplicates(project: String?, json: Bool, readGit: Bool) throws {
+    let projectID = try project.map { try store.findRepository($0).id }
+    let reports = try DuplicateReport.make(store: store, includeGitState: readGit, projectID: projectID)
     if json {
         try printJSON(reports)
         return
@@ -201,7 +209,12 @@ do {
         let marker = report.diverged == true ? "  ⚠︎ clones differ" : (report.diverged == false ? "  ✓ same commit" : "")
         print("\(report.upstream)  (\(report.clones.count) clones)\(marker)")
         for clone in report.clones {
-            print("  \(tildePath(clone.localPath))")
+            let verdict = clone.projectID == report.recommendedKeep ? "  ★ keep"
+                : (clone.safeToRemove == true ? "  ✓ safe to remove" : "")
+            print("  \(tildePath(clone.localPath))\(verdict)")
+            if clone.projectID != report.recommendedKeep, clone.safeToRemove == false {
+                print("    ✗ " + clone.blockers.joined(separator: ", "))
+            }
             guard let git = clone.git else { continue }
             var parts = ["\(git.branch ?? "detached") @ \(git.head ?? "?")", "last commit \(relative(git.lastCommitDate))"]
             if let ahead = git.ahead, let behind = git.behind, ahead + behind > 0 {
@@ -210,7 +223,48 @@ do {
             if git.uncommittedChanges > 0 { parts.append("\(git.uncommittedChanges) uncommitted") }
             print("    " + parts.joined(separator: " · "))
         }
+        print("  → \(report.advice)")
     }
+}
+
+// MARK: - Agents column and favorites
+
+@MainActor func agents(_ reference: String, json: Bool) throws {
+    let project = try store.findRepository(reference)
+    let entries = try store.agentEntries(repositoryID: project.id)
+    if json {
+        try printJSON(entries)
+        return
+    }
+    guard !entries.isEmpty else {
+        print("\(project.name): no agent entries yet.")
+        return
+    }
+    print("\(project.name) — agents column")
+    for entry in entries {
+        let card = entry.cardID.map { " · card #\($0)" } ?? ""
+        let agent = entry.agent.map { " · \($0)" } ?? ""
+        print("  #\(entry.id) [\(entry.kind.title)] \(entry.title)  (\(relative(entry.updatedAt))\(agent)\(card))")
+    }
+}
+
+@MainActor func showAgentEntry(_ id: String) throws {
+    guard let id = Int64(id) else { fail("agents show needs an entry id", code: 64) }
+    let entry = try store.agentEntry(id: id)
+    print("# \(entry.title)")
+    var meta = ["\(entry.kind.title)", "updated \(relative(entry.updatedAt))"]
+    if let agent = entry.agent { meta.append(agent) }
+    if let card = entry.cardID { meta.append("card #\(card)") }
+    if let session = entry.session { meta.append(session) }
+    print(meta.joined(separator: " · ") + "\n")
+    print(entry.content)
+}
+
+@MainActor func favorite(_ reference: String, on: Bool) throws {
+    let project = try store.findRepository(reference)
+    try store.setFavorite(on, forRepository: project.id)
+    let tag = try store.favoriteTag()
+    print(on ? "★ \(project.name) → \(tag.name)" : "\(project.name) removed from \(tag.name)")
 }
 
 @MainActor func search(_ query: String, json: Bool) throws {
@@ -318,7 +372,20 @@ do {
     case "duplicates", "dupes":
         let json = takeFlag("--json")
         let readGit = !takeFlag("--no-git")
-        try duplicates(json: json, readGit: readGit)
+        try duplicates(project: arguments.first, json: json, readGit: readGit)
+    case "agents":
+        let json = takeFlag("--json")
+        if arguments.first == "show" {
+            guard arguments.count == 2 else { fail("agents show needs an entry id", code: 64) }
+            try showAgentEntry(arguments[1])
+        } else {
+            guard let project = arguments.first else { fail("agents needs a project", code: 64) }
+            try agents(project, json: json)
+        }
+    case "favorite", "fav":
+        let off = takeFlag("--off")
+        guard let project = arguments.first else { fail("favorite needs a project", code: 64) }
+        try favorite(project, on: !off)
     case "search":
         let json = takeFlag("--json")
         guard !arguments.isEmpty else { fail("search needs a query", code: 64) }

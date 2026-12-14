@@ -165,8 +165,39 @@ public final class SQLiteDatabase: @unchecked Sendable {
         }
     }
 
+    /// Row id of the last insert on this connection. Only meaningful while the lock is held across
+    /// the insert, i.e. inside `transaction`; elsewhere use `insert(_:_:)`.
     public var lastInsertRowID: Int64 {
         locked { sqlite3_last_insert_rowid(handle) }
+    }
+
+    /// Executes an INSERT and returns the new row id. Both happen under the lock, so an insert
+    /// from another thread on this connection cannot slip in between.
+    @discardableResult
+    public func insert(_ sql: String, _ arguments: [any SQLiteConvertible] = []) throws -> Int64 {
+        try locked {
+            try run(sql, arguments)
+            return sqlite3_last_insert_rowid(handle)
+        }
+    }
+
+    /// Runs several reads inside one `BEGIN DEFERRED … COMMIT`, so they see a single consistent
+    /// state even while another thread or process commits in between. Nested calls just run `body`.
+    public func read<T>(_ body: () throws -> T) throws -> T {
+        try locked {
+            guard transactionDepth == 0 else { return try body() }
+            try execute("BEGIN DEFERRED;")
+            transactionDepth += 1
+            defer { transactionDepth -= 1 }
+            do {
+                let result = try body()
+                try execute("COMMIT;")
+                return result
+            } catch {
+                try? execute("ROLLBACK;")
+                throw error
+            }
+        }
     }
 
     /// Runs `body` inside `BEGIN IMMEDIATE … COMMIT`, rolling back on error.

@@ -50,6 +50,7 @@ final class AppDataStore {
     private var wrapperByPath: [String: RepositoryWrapper] = [:]
     private var tagByID: [Int64: TagModel] = [:]
     private var cardCountsByWrapper: [Int64: [CardStatus: Int]] = [:]
+    private var agentEntryCountsByWrapper: [Int64: Int] = [:]
 
     @ObservationIgnored let store: CockpitStore
     @ObservationIgnored let issues: IssueSyncService
@@ -126,6 +127,7 @@ final class AppDataStore {
         )
         repositoryTagIDs = snapshot.repositoryTagIDs
         cardCountsByWrapper = snapshot.cardCounts
+        agentEntryCountsByWrapper = snapshot.agentEntryCounts
         lastDataVersion = snapshot.dataVersion
         revision += 1
 
@@ -427,7 +429,31 @@ final class AppDataStore {
     }
 
     func deleteTag(_ tag: TagModel) {
+        // Built-in tags (favorites) are refused by the store; the UI doesn't offer it either.
+        guard !tag.isSystemTag else { return }
         perform { try store.deleteTag(id: tag.id) }
+    }
+
+    // MARK: Favorites
+
+    /// The built-in favorites tag (every database has one).
+    var favoriteTag: TagModel? {
+        tags.first(where: \.isFavorite)
+    }
+
+    func isFavorite(_ repository: RepositoryModel) -> Bool {
+        tags(for: repository).contains(where: \.isFavorite)
+    }
+
+    func toggleFavorite(_ repository: RepositoryModel) {
+        guard let wrapper = ensureWrapper(for: repository) else { return }
+        let favorite = !isFavorite(repository)
+        perform { try store.setFavorite(favorite, forRepository: wrapper.id) }
+    }
+
+    /// Number of agent entries (handoffs, plans, …) of a project.
+    func agentEntryCount(forWrapper id: Int64) -> Int {
+        agentEntryCountsByWrapper[id] ?? 0
     }
 
     func tags(for repository: RepositoryModel) -> [TagModel] {

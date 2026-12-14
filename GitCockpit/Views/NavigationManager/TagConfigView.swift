@@ -75,7 +75,14 @@ struct TagConfigView: View {
                         )) {
                             TagEditorView(tag: tag)
                         }
-                        DeleteTagView(tagToDelete: tag)
+                        if tag.isSystemTag {
+                            // Built in (favorites): keeps the layout aligned, can't be deleted.
+                            Image(systemName: "lock")
+                                .foregroundStyle(.tertiary)
+                                .help("Built-in tag, can be renamed but not deleted")
+                        } else {
+                            DeleteTagView(tagToDelete: tag)
+                        }
                     }
                 }
             }

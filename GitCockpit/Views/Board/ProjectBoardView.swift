@@ -18,7 +18,9 @@ struct ProjectDetailView: View {
     private var dataStore
 
     @State private var cards: [Card] = []
+    @State private var agentEntries: [AgentEntry] = []
     @State private var editingCard: Card?
+    @State private var viewingEntry: AgentEntry?
     @State private var isSyncing = false
     @State private var errorMessage: String?
 
@@ -70,6 +72,14 @@ struct ProjectDetailView: View {
                 loadCards()
             }
         }
+        .sheet(item: $viewingEntry) { entry in
+            AgentEntryDetailView(
+                entry: entry,
+                cardTitle: entry.cardID.flatMap { cardTitles[$0] },
+                baseDirectory: wrapper?.localPath.map { URL(fileURLWithPath: $0, isDirectory: true) },
+                onDelete: { deleteAgentEntry(entry) }
+            )
+        }
     }
 
     // MARK: Board
@@ -77,10 +87,12 @@ struct ProjectDetailView: View {
     private var board: some View {
         GeometryReader { proxy in
             // Columns share the window width and only scroll once they would get narrower than 240 pt.
+            // The agents column comes after the card columns.
             let statuses = CardStatus.allCases
+            let columnCount = statuses.count + 1
             let spacing: CGFloat = 12
-            let available = proxy.size.width - 32 - spacing * CGFloat(statuses.count - 1)
-            let columnWidth = max(240, available / CGFloat(statuses.count))
+            let available = proxy.size.width - 32 - spacing * CGFloat(columnCount - 1)
+            let columnWidth = max(240, available / CGFloat(columnCount))
 
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: spacing) {
@@ -94,6 +106,13 @@ struct ProjectDetailView: View {
                             onOpen: { editingCard = $0 }
                         )
                     }
+
+                    AgentColumnView(
+                        entries: agentEntries,
+                        cardTitles: cardTitles,
+                        width: columnWidth,
+                        onOpen: { viewingEntry = $0 }
+                    )
                 }
                 .padding()
                 .frame(minHeight: proxy.size.height, alignment: .top)
@@ -181,8 +200,23 @@ struct ProjectDetailView: View {
 
     // MARK: Actions
 
+    private var cardTitles: [Int64: String] {
+        Dictionary(cards.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Cards and the agents column; MCP writes arrive through `dataStore.revision`.
     private func loadCards() {
         cards = (try? dataStore.store.cards(repositoryID: repositoryID)) ?? []
+        agentEntries = (try? dataStore.store.agentEntries(repositoryID: repositoryID)) ?? []
+    }
+
+    private func deleteAgentEntry(_ entry: AgentEntry) {
+        do {
+            try dataStore.store.deleteAgentEntry(id: entry.id)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        dataStore.reload()
     }
 
     private func addCard(_ title: String, status: CardStatus) {
@@ -350,37 +384,6 @@ private struct CardView: View {
         .contentShape(Rectangle())
         .onHover { hovering in
             withAnimation(CockpitTheme.Motion.fast) { isHovered = hovering }
-        }
-    }
-}
-
-struct IssueBadge: View {
-    let number: Int
-    let state: IssueState?
-    let url: URL?
-
-    var body: some View {
-        let isClosed = state == .closed
-        let label = Label("#\(number)", systemImage: isClosed ? "checkmark.circle.fill" : "smallcircle.filled.circle")
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(isClosed ? .purple : .green)
-
-        if let url {
-            Link(destination: url) { label }
-                .help(isClosed ? "Closed issue on GitHub" : "Open issue on GitHub")
-        } else {
-            label
-        }
-    }
-}
-
-extension CardStatus {
-    var tint: Color {
-        switch self {
-        case .backlog: .gray
-        case .todo: .blue
-        case .inProgress: .orange
-        case .done: .green
         }
     }
 }

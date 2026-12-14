@@ -28,11 +28,13 @@ public final class CockpitStore: @unchecked Sendable {
         )
         database = try SQLiteDatabase(path: url.path)
         try Schema.migrate(database)
+        try ensureDefaultTags()
     }
 
     private init(database: SQLiteDatabase) throws {
         self.database = database
         try Schema.migrate(database)
+        try ensureDefaultTags()
     }
 
     public static func inMemory() throws -> CockpitStore {
@@ -80,11 +82,11 @@ public final class CockpitStore: @unchecked Sendable {
             throw CockpitError.duplicate("tag '\(trimmed)'")
         }
 
-        try database.run(
+        let id = try database.insert(
             "INSERT INTO tag (name, red, green, blue) VALUES (?, ?, ?, ?);",
             [trimmed, red, green, blue]
         )
-        return Tag(id: database.lastInsertRowID, name: trimmed, red: red, green: green, blue: blue)
+        return Tag(id: id, name: trimmed, red: red, green: green, blue: blue)
     }
 
     /// Renames and/or recolors a tag. Names stay unique (case-insensitive).
@@ -103,11 +105,68 @@ public final class CockpitStore: @unchecked Sendable {
         ) > 0 else {
             throw CockpitError.notFound("tag \(id)")
         }
-        return Tag(id: id, name: trimmed, red: red, green: green, blue: blue)
+        return try database.query("SELECT * FROM tag WHERE id = ?;", [id]).first.map(Self.tag)!
     }
 
+    /// Deletes a tag. Built-in tags (favorites) are refused.
     public func deleteTag(id: Int64) throws {
+        if let tag = try database.query("SELECT * FROM tag WHERE id = ?;", [id]).first.map(Self.tag), tag.isSystemTag {
+            throw CockpitError.protectedTag(tag.name)
+        }
         try database.run("DELETE FROM tag WHERE id = ?;", [id])
+    }
+
+    /// The favorites tag. Every database has one (see `ensureDefaultTags`).
+    public func favoriteTag() throws -> Tag {
+        if let tag = try database.query("SELECT * FROM tag WHERE system_key = ?;", [Tag.favoriteKey]).first.map(Self.tag) {
+            return tag
+        }
+        try ensureDefaultTags()
+        return try database.query("SELECT * FROM tag WHERE system_key = ?;", [Tag.favoriteKey]).first.map(Self.tag)!
+    }
+
+    /// Adds or removes the favorites tag of a project.
+    public func setFavorite(_ isFavorite: Bool, forRepository repositoryID: Int64) throws {
+        let favorite = try favoriteTag()
+        guard try repository(id: repositoryID) != nil else { throw CockpitError.notFound("project #\(repositoryID)") }
+        if isFavorite {
+            try database.run(
+                "INSERT OR IGNORE INTO repository_tag (repository_id, tag_id) VALUES (?, ?);",
+                [repositoryID, favorite.id]
+            )
+        } else {
+            try database.run(
+                "DELETE FROM repository_tag WHERE repository_id = ? AND tag_id = ?;",
+                [repositoryID, favorite.id]
+            )
+        }
+    }
+
+    /// Creates the built-in tags if they are missing. An existing tag with a matching name
+    /// (e.g. a hand-made "Favoriten") is adopted instead of adding a second one.
+    func ensureDefaultTags() throws {
+        try database.transaction {
+            guard try database.query("SELECT 1 FROM tag WHERE system_key = ?;", [Tag.favoriteKey]).isEmpty else { return }
+            let names = Self.favoriteTagNames
+            let placeholders = names.map { _ in "?" }.joined(separator: ", ")
+            let adopted = try database.run(
+                "UPDATE tag SET system_key = ? WHERE id = (SELECT id FROM tag WHERE name IN (\(placeholders)) ORDER BY id LIMIT 1);",
+                [Tag.favoriteKey] + names
+            )
+            guard adopted == 0 else { return }
+            try database.run(
+                "INSERT INTO tag (name, red, green, blue, system_key) VALUES (?, ?, ?, ?, ?);",
+                [Self.defaultFavoriteTagName, 1.0, 0.72, 0.0, Tag.favoriteKey]
+            )
+        }
+    }
+
+    /// Names an existing tag may already carry for favorites (compared case-insensitively).
+    static let favoriteTagNames = ["Favoriten", "Favorit", "Favorites", "Favorite", "Favourites", "Favourite"]
+
+    /// "Favoriten" for German, otherwise "Favorites". Tags are data, so this is decided once on creation.
+    static var defaultFavoriteTagName: String {
+        Locale.preferredLanguages.first?.hasPrefix("de") == true ? "Favoriten" : "Favorites"
     }
 
     /// Tag ids per repository wrapper id.
@@ -392,7 +451,8 @@ public final class CockpitStore: @unchecked Sendable {
             name: row.string("name")!,
             red: row.double("red") ?? 0,
             green: row.double("green") ?? 0,
-            blue: row.double("blue") ?? 0
+            blue: row.double("blue") ?? 0,
+            systemKey: row.string("system_key")
         )
     }
 
