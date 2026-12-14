@@ -1,18 +1,20 @@
 import Foundation
 
-enum GitConfigError: Error {
+nonisolated enum GitConfigError: Error {
     case fileNotFound, parsing
 }
 
-final class GitConfig: Sendable {
+nonisolated final class GitConfig: Sendable {
     let repoRootPath: URL
     let path: String
     private let configDictionary: [String: [String: String]]
 
+    /// Fails when the file can't be read, so a folder without `.git/config` is no repository.
     init?(atPath path: String) {
+        guard let configDictionary = Self.parseData(atPath: path) else { return nil }
         self.path = path
-        self.repoRootPath = URL(string: path)!.deletingLastPathComponent().deletingLastPathComponent()
-        self.configDictionary = Self.parseData(atPath: path)
+        self.repoRootPath = URL(fileURLWithPath: path).deletingLastPathComponent().deletingLastPathComponent()
+        self.configDictionary = configDictionary
     }
 
     // MARK: STATIC
@@ -105,19 +107,18 @@ final class GitConfig: Sendable {
         }
     }
 
-    private static func parseData(atPath path: String) -> [String: [String: String]] {
+    private static func parseData(atPath path: String) -> [String: [String: String]]? {
+        guard let configData = readFile(atPath: path) else { return nil }
         var configDictionary: [String: [String: String]] = [:]
         var currentSection: String?
 
-        if let configData = readFile(atPath: path) {
-            for line in configData.components(separatedBy: "\n") {
-                if line.hasPrefix("["), line.hasSuffix("]") {
-                    currentSection = parseSectionHeader(line)
-                    configDictionary[currentSection!] = [:]
-                } else if let section = currentSection,
-                          let (key, value) = parseKeyValue(line) {
-                    configDictionary[section]![key] = value
-                }
+        for line in configData.components(separatedBy: "\n") {
+            if line.hasPrefix("["), line.hasSuffix("]") {
+                let section = parseSectionHeader(line)
+                currentSection = section
+                configDictionary[section] = [:]
+            } else if let section = currentSection, let (key, value) = parseKeyValue(line) {
+                configDictionary[section, default: [:]][key] = value
             }
         }
         return configDictionary
@@ -128,11 +129,11 @@ final class GitConfig: Sendable {
         return String(section.dropFirst().dropLast())
     }
 
+    /// `key = value`, split at the first `=`: values may contain more (`lg = log --format=%h`).
     private static func parseKeyValue(_ line: String) -> (String, String)? {
-        let components = line.components(separatedBy: "=")
-        guard components.count == 2 else { return nil }
-        let key = components[0].trimmingCharacters(in: .whitespaces)
-        let value = components[1].trimmingCharacters(in: .whitespaces)
-        return (key, value)
+        guard let separator = line.firstIndex(of: "=") else { return nil }
+        let key = line[..<separator].trimmingCharacters(in: .whitespaces)
+        let value = line[line.index(after: separator)...].trimmingCharacters(in: .whitespaces)
+        return key.isEmpty ? nil : (key, value)
     }
 }

@@ -7,7 +7,7 @@
 
 import Foundation
 
-enum GitHeadError: Error {
+nonisolated enum GitHeadError: Error {
     case undefinedRepoPath
     case fileReadError(String)
     case unreadableBranchName
@@ -27,7 +27,7 @@ enum GitHeadError: Error {
     }
 }
 
-struct GitHeadParser {
+nonisolated struct GitHeadParser {
     let repoRootPath: URL
 
     init(withRepositoryRoot path: URL) {

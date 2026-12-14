@@ -6,7 +6,7 @@
 //
 import SwiftUI
 
-extension Color {
+nonisolated extension Color {
 
     static func random() -> Color {
         let red = Double.random(in: 0..<1)

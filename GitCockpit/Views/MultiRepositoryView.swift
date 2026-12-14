@@ -43,6 +43,7 @@ struct RepositoryLibraryView: View {
     @AppStorage("library.inspector") private var showInspector = true
 
     @State private var selection: RepositoryModel.ID?
+    @State private var isScrolling = false
 
     private let columns = [GridItem(.adaptive(minimum: 260, maximum: 400), spacing: 14)]
 
@@ -113,10 +114,23 @@ struct RepositoryLibraryView: View {
     var body: some View {
         let groups = groups
         VStack(spacing: 0) {
-            PageHeader(title: title, subtitle: subtitle(groups))
-            content(groups)
+            // Its own frosted panel above the content well, right below the toolbar.
+            if case .all = scope, !groups.isEmpty, !dataStore.searchPaths.isEmpty {
+                RecentRepositoriesPanel(
+                    groups: groups,
+                    selection: selection,
+                    onSelect: select,
+                    onOpen: openBoard
+                )
+                .padding(.horizontal, CockpitTheme.Metrics.wellInset)
+                .padding(.top, CockpitTheme.Metrics.wellInset)
+            }
+            VStack(spacing: 0) {
+                PageHeader(title: title, subtitle: subtitle(groups))
+                content(groups)
+            }
+            .contentWell()
         }
-        .contentWell()
         .navigationTitle(title)
         .hiddenToolbarTitle()
         .toolbar { toolbar }
@@ -195,7 +209,9 @@ struct RepositoryLibraryView: View {
                     Section {
                         ForEach(Array(section.groups.enumerated()), id: \.element.id) { index, group in
                             card(for: group)
-                                .appearEffect(delay: min(Double(index) * 0.02, 0.3))
+                                // Only the first screenful fades in. The lazy grid recreates cards while
+                                // scrolling, and animating each of them again made scrolling feel sluggish.
+                                .appearEffect(delay: Double(index) * 0.02, isEnabled: section.id == sections.first?.id && index < 12)
                         }
                     } header: {
                         if let title = section.title {
@@ -211,6 +227,11 @@ struct RepositoryLibraryView: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 20)
             .padding(.top, 4)
+            // No hover tests and hover animations for every card and chip on each scroll step.
+            .allowsHitTesting(!isScrolling)
+        }
+        .onScrollPhaseChange { _, phase in
+            if isScrolling != phase.isScrolling { isScrolling = phase.isScrolling }
         }
         .scrollContentBackground(.hidden)
         .background {
@@ -273,6 +294,10 @@ struct RepositoryLibraryView: View {
 
             TableColumn("Tags") { row in
                 TagStrip(tags: dataStore.tags(for: row.repository), limit: 2)
+                    // Table reuses row views while scrolling and can lose environment objects on the
+                    // way (crash: "No Observable object of type AppDataStore found"). The tag chips
+                    // read the store from the environment, so the cell sets it itself.
+                    .environment(dataStore)
             }
             .width(min: 80, ideal: 140)
 
@@ -294,6 +319,7 @@ struct RepositoryLibraryView: View {
         .contextMenu(forSelectionType: RepositoryModel.ID.self) { ids in
             if let id = ids.first, let repository = dataStore.repositories.first(where: { $0.id == id }) {
                 RepositoryActions(repository: repository)
+                    .environment(dataStore)
             }
         } primaryAction: { ids in
             // Double click / Return opens the board.
@@ -400,6 +426,121 @@ private struct RepositoryRow: Identifiable {
     private init(clone: RepositoryModel) {
         repository = clone
         isClone = true
+    }
+}
+
+// MARK: - Recently active
+
+/// Frosted strip above the library: the repositories worked on most recently, newest first,
+/// in a single row with as many tiles as fit the width.
+private struct RecentRepositoriesPanel: View {
+    let groups: [RepositoryGroup]
+    let selection: RepositoryModel.ID?
+    let onSelect: (RepositoryModel) -> Void
+    let onOpen: (RepositoryModel) -> Void
+
+    @State private var width: CGFloat = 0
+
+    private static let minTileWidth: CGFloat = 170
+    private static let spacing: CGFloat = 10
+    private static let padding: CGFloat = 12
+
+    private var recent: [RepositoryModel] {
+        groups
+            .map(\.primary)
+            .filter { $0.lastModified != nil }
+            .sorted { ($0.lastModified ?? .distantPast) > ($1.lastModified ?? .distantPast) }
+    }
+
+    /// Tiles that fit next to each other at the minimum width.
+    private var visibleCount: Int {
+        let available = width - 2 * Self.padding
+        guard available > 0 else { return 0 }
+        return max(1, Int((available + Self.spacing) / (Self.minTileWidth + Self.spacing)))
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: CockpitTheme.Metrics.wellRadius, style: .continuous)
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Recently Active", systemImage: "clock.arrow.circlepath")
+                .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: Self.spacing) {
+                ForEach(recent.prefix(visibleCount)) { repository in
+                    RecentRepositoryTile(repository: repository, isSelected: repository.id == selection)
+                        .frame(maxWidth: .infinity)
+                        .draggable(repository.pathToRoot) {
+                            Label(repository.displayName, systemImage: "folder")
+                                .padding(8)
+                                .background(.regularMaterial, in: Capsule())
+                        }
+                        .onTapGesture(count: 2) { onOpen(repository) }
+                        .onTapGesture { onSelect(repository) }
+                        .contextMenu { RepositoryActions(repository: repository) }
+                }
+                // Keeps the tiles at their width when there are fewer repositories than slots.
+                ForEach(0..<max(0, visibleCount - recent.count), id: \.self) { _ in
+                    Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                }
+            }
+        }
+        .padding(Self.padding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.ultraThinMaterial, in: shape)
+        .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+        .background {
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { width = proxy.size.width }
+                    .onChange(of: proxy.size.width) { _, newWidth in width = newWidth }
+            }
+        }
+        .animation(CockpitTheme.Motion.fast, value: visibleCount)
+    }
+}
+
+/// Compact card in the recently active strip: icon, name, branch and when it was last touched.
+private struct RecentRepositoryTile: View {
+    let repository: RepositoryModel
+    let isSelected: Bool
+
+    @State private var isHovered = false
+
+    var body: some View {
+        HStack(spacing: 9) {
+            RepositoryIcon(name: repository.displayName, size: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(repository.displayName)
+                    .font(.system(.callout, design: .rounded).weight(.semibold))
+                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    if let lastModified = repository.lastModified {
+                        Text(lastModified, format: .relative(presentation: .named))
+                            .fixedSize()
+                    }
+                    if let branch = repository.currentBranch {
+                        Text("·")
+                        Text(branch)
+                            .truncationMode(.middle)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(Color.primary.opacity(0.55))
+                .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .glassSurface(radius: 12, isHighlighted: isHovered, isSelected: isSelected)
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .onHover { hovering in
+            withAnimation(CockpitTheme.Motion.fast) { isHovered = hovering }
+        }
+        .help(repository.abbreviatedPath)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
     }
 }
 

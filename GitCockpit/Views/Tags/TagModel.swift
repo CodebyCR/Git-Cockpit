@@ -11,7 +11,7 @@ import SwiftUI
 /// Tags are stored in the shared SQLite database (see `GitCockpitCore.Tag`).
 typealias TagModel = Tag
 
-struct ColorComponents: Codable, Hashable {
+nonisolated struct ColorComponents: Codable, Hashable {
     let red: Double
     let green: Double
     let blue: Double
@@ -30,7 +30,7 @@ struct ColorComponents: Codable, Hashable {
     }
 }
 
-extension Tag {
+nonisolated extension Tag {
     var color: ColorComponents {
         ColorComponents(red: red, green: green, blue: blue)
     }
@@ -38,7 +38,7 @@ extension Tag {
 
 // MARK: - Readability
 
-extension ColorComponents {
+nonisolated extension ColorComponents {
     /// Relative luminance after WCAG 2.1 (0 = black, 1 = white).
     var luminance: Double {
         func linear(_ value: Double) -> Double {
@@ -58,7 +58,7 @@ extension ColorComponents {
 
 // MARK: - Tinted chip colors
 
-extension ColorComponents {
+nonisolated extension ColorComponents {
     static let white = ColorComponents(red: 1, green: 1, blue: 1)
     static let black = ColorComponents(red: 0, green: 0, blue: 0)
     /// Typical card surface in dark mode, used to estimate what is behind a translucent chip.
@@ -117,7 +117,7 @@ extension ColorComponents {
 }
 
 /// Distinct, saturated colors for new tags (Apple system hues).
-enum TagPalette {
+nonisolated enum TagPalette {
     static let colors: [ColorComponents] = [
         ColorComponents(red: 1.00, green: 0.23, blue: 0.19),  // red
         ColorComponents(red: 1.00, green: 0.58, blue: 0.00),  // orange

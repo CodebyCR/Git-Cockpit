@@ -148,6 +148,9 @@ struct GlobalSearchView: View {
                     }
                     // Separators would start at the last text column and look broken.
                     .listRowSeparator(.hidden)
+                    // List reuses row views while scrolling and can lose environment objects; the tag
+                    // chips and context menus read the store from it (see the library's Table).
+                    .environment(dataStore)
                 }
                 .listStyle(.inset)
                 .scrollContentBackground(.hidden)

@@ -7,7 +7,7 @@ import Foundation
 import GitCockpitCore
 
 /// All local clones of one upstream repository. Clones without a remote stay on their own.
-struct RepositoryGroup: Identifiable, Hashable {
+nonisolated struct RepositoryGroup: Identifiable, Hashable {
     /// Most recently updated clone first.
     let clones: [RepositoryModel]
     let upstream: String?
@@ -37,7 +37,7 @@ struct RepositoryGroup: Identifiable, Hashable {
     }
 }
 
-extension RepositoryModel {
+nonisolated extension RepositoryModel {
     /// Identifies the upstream: `owner/repo` for GitHub, otherwise `host/path` of the remote.
     var upstreamKey: String? {
         gitHubFullName ?? remote.flatMap { GitRemote.normalizedKey($0.absoluteString) }

@@ -45,6 +45,11 @@ final class AppDataStore {
     private(set) var insightsInProgress: Set<String> = []
 
     private var repositoryTagIDs: [Int64: [Int64]] = [:]
+    /// Lookups the library cards hit on every render, rebuilt in `reload()` instead of
+    /// scanning arrays or querying SQLite per card.
+    private var wrapperByPath: [String: RepositoryWrapper] = [:]
+    private var tagByID: [Int64: TagModel] = [:]
+    private var cardCountsByWrapper: [Int64: [CardStatus: Int]] = [:]
 
     @ObservationIgnored let store: CockpitStore
     @ObservationIgnored let issues: IssueSyncService
@@ -56,6 +61,7 @@ final class AppDataStore {
     @ObservationIgnored private var rescanTask: Task<Void, Never>?
     @ObservationIgnored private var scanGeneration = 0
     @ObservationIgnored private var hasLoaded = false
+    @ObservationIgnored private var reloadGeneration = 0
 
     init(store: CockpitStore? = nil) {
         let resolved: CockpitStore
@@ -78,7 +84,6 @@ final class AppDataStore {
         self.errorMessage = openError
 
         reload()
-        Task { await refreshRepositories() }
         watchExternalChanges()
     }
 
@@ -89,28 +94,50 @@ final class AppDataStore {
 
     // MARK: Loading
 
+    /// Reloads from the database. The SQLite reads run on the concurrent pool (`snapshot()`);
+    /// only applying the result happens on the main actor. When several reloads overlap,
+    /// the last one requested wins.
     func reload() {
-        do {
-            let previousPaths = searchPaths.map(\.path)
-            searchPaths = try store.searchPaths().map { SearchPathModel(path: $0.path) }
-            let wasLoaded = hasLoaded
-            hasLoaded = true
-            tags = try store.tags()
-            wrappers = try store.repositories()
+        reloadGeneration += 1
+        let generation = reloadGeneration
+        Task { [store] in
+            do {
+                let snapshot = try await store.snapshot()
+                guard generation == reloadGeneration else { return }
+                apply(snapshot)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
 
-            // Locations added or removed elsewhere (CLI, MCP) need a rescan, and so do
-            // repositories registered inside an existing location (`gitcockpit add <repo>`).
-            if wasLoaded, previousPaths != searchPaths.map(\.path) || hasNewExternalRepositories() {
-                Task { await refreshRepositories() }
-            }
-            if wasLoaded, previousPaths != searchPaths.map(\.path) {
-                updateWatchedFolders()
-            }
-            repositoryTagIDs = try store.repositoryTagIDs()
-            lastDataVersion = store.dataVersion()
-            revision += 1
-        } catch {
-            errorMessage = error.localizedDescription
+    private func apply(_ snapshot: CockpitSnapshot) {
+        let previousPaths = searchPaths.map(\.path)
+        let wasLoaded = hasLoaded
+        hasLoaded = true
+
+        searchPaths = snapshot.searchPaths.map { SearchPathModel(path: $0.path) }
+        tags = snapshot.tags
+        tagByID = Dictionary(tags.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        wrappers = snapshot.repositories
+        wrapperByPath = Dictionary(
+            wrappers.compactMap { wrapper in wrapper.localPath.map { ($0, wrapper) } },
+            uniquingKeysWith: { first, _ in first }
+        )
+        repositoryTagIDs = snapshot.repositoryTagIDs
+        cardCountsByWrapper = snapshot.cardCounts
+        lastDataVersion = snapshot.dataVersion
+        revision += 1
+
+        // Locations added or removed elsewhere (CLI, MCP) need a rescan, and so do
+        // repositories registered inside an existing location (`gitcockpit add <repo>`).
+        let pathsChanged = previousPaths != searchPaths.map(\.path)
+        if !wasLoaded || pathsChanged {
+            updateWatchedFolders()
+        }
+        // The first snapshot brings the locations, so the first scan starts here.
+        if !wasLoaded || pathsChanged || hasNewExternalRepositories() {
+            Task { await refreshRepositories() }
         }
     }
 
@@ -131,7 +158,6 @@ final class AppDataStore {
     /// (a changed `data_version` means another connection committed) and `.git` folders that appear or
     /// disappear in a location (clone or delete in Finder/Terminal).
     private func watchExternalChanges() {
-        updateWatchedFolders()
         watchTask = Task { [weak self, watcher] in
             for await event in watcher.events {
                 guard let self else { return }
@@ -207,27 +233,24 @@ final class AppDataStore {
         let generation = scanGeneration
         isScanning = true
 
-        let scanned = await Task.detached(priority: .userInitiated) {
-            GitRepoHandler.getGitRepositories(from: paths)
-        }.value
+        let scanned = await GitRepoHandler.getGitRepositories(from: paths)
 
         // A newer scan (e.g. after adding another path) supersedes this one.
         guard generation == scanGeneration else { return }
         repositories = scanned
         isScanning = false
 
-        // Every local clone becomes (or stays) a project.
-        perform {
-            for repository in repositories {
-                try store.upsertRepository(
-                    name: repository.getName(),
-                    localPath: repository.pathToRoot,
-                    githubFullName: repository.gitHubFullName
-                )
-            }
-            // Drop empty projects of clones that are gone or now filtered out (e.g. dependency checkouts).
-            try store.pruneUnusedLocalRepositories(keeping: Set(repositories.map(\.pathToRoot)))
+        // Every local clone becomes (or stays) a project; empty projects of clones that are gone or
+        // now filtered out (e.g. dependency checkouts) are dropped. One transaction, off the main actor.
+        let records = repositories.map {
+            LocalRepositoryRecord(name: $0.getName(), localPath: $0.pathToRoot, githubFullName: $0.gitHubFullName)
         }
+        do {
+            try await store.syncLocalRepositories(records)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        reload()
     }
 
     /// Repository paths currently being moved (a move across volumes copies and can take a while).
@@ -281,12 +304,12 @@ final class AppDataStore {
     }
 
     func usageCount(of tag: TagModel) -> Int {
-        repositoryTagIDs.values.filter { $0.contains(tag.id) }.count
+        repositoryTagIDs.values.reduce(0) { $0 + ($1.contains(tag.id) ? 1 : 0) }
     }
 
     func cardCounts(for repository: RepositoryModel) -> [CardStatus: Int] {
         guard let wrapper = wrapper(for: repository) else { return [:] }
-        return (try? store.cardCounts()[wrapper.id]) ?? [:]
+        return cardCountsByWrapper[wrapper.id] ?? [:]
     }
 
     /// Projects, cards and notes matching `query` (see `CockpitStore.search`).
@@ -321,7 +344,7 @@ final class AppDataStore {
     }
 
     func wrapper(for repository: RepositoryModel) -> RepositoryWrapper? {
-        wrappers.first { $0.localPath == repository.pathToRoot }
+        wrapperByPath[repository.pathToRoot]
     }
 
     /// Project for a GitHub repository, preferring one with a local clone.
@@ -410,7 +433,7 @@ final class AppDataStore {
     func tags(for repository: RepositoryModel) -> [TagModel] {
         guard let wrapper = wrapper(for: repository) else { return [] }
         let ids = repositoryTagIDs[wrapper.id] ?? []
-        return ids.compactMap { id in tags.first { $0.id == id } }
+        return ids.compactMap { tagByID[$0] }
     }
 
     func setTags(_ newTags: [TagModel], for repository: RepositoryModel) {

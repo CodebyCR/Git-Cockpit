@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct GlobalGitConfig {
+nonisolated struct GlobalGitConfig {
     private var gitConfig: GitConfig?
 
     public init() {
