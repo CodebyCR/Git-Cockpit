@@ -345,7 +345,11 @@ public final class MCPServer {
             ? expanded
             : try store.findRepository(reference).localPath
         guard let path else { throw CockpitError.invalidInput("Project '\(reference)' has no local clone.") }
-        let result = try store.moveLocalRepository(at: path, into: try arguments.requiredString("folder"))
+        let result = try store.moveLocalRepository(
+            at: path,
+            into: try arguments.requiredString("folder"),
+            name: arguments.string("name")
+        )
         let counts = try store.cardCounts()
         return try encode(MoveOutput(
             oldPath: result.oldPath,
@@ -695,13 +699,14 @@ extension MCPServer {
             name: "move_repository",
             title: "Move repository",
             description: """
-                Moves a local clone on disk into another folder (keeping its folder name). The project's board, \
-                notes and tags follow it. If no location covers the new place, the repository becomes a location. \
-                Fails if the destination already exists.
+                Moves a local clone on disk into another folder and/or renames it. The project's board, \
+                notes and tags follow it, and its GitHub repository is read again from origin. If no location \
+                covers the new place, the repository becomes a location. Fails if the destination already exists.
                 """,
             properties: [
                 "project": ["type": "string", "description": "Project id, name or local path (~ allowed)."],
-                "folder": ["type": "string", "description": "Destination folder (~ allowed). Must exist."]
+                "folder": ["type": "string", "description": "Destination folder (~ allowed). Must exist. Pass the current parent folder to only rename."],
+                "name": ["type": "string", "description": "New folder name for the clone. Omit to keep the current name."]
             ],
             required: ["project", "folder"]
         ),

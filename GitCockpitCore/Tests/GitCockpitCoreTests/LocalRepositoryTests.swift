@@ -160,6 +160,40 @@ struct LocalRepositoryTests {
         #expect(Set(try store.searchPaths().map(\.path)) == [root.appending(path: "old").path, result.newPath])
     }
 
+    @Test func renamingARepositoryKeepsItsProjectAndRereadsTheRemote() throws {
+        let path = try makeRepository("Code/OldName", origin: "https://github.com/me/old-name.git")
+        let parent = root.appending(path: "Code").path
+        _ = try store.addLocalRepositories(at: parent)
+        let project = try #require(try store.repository(localPath: path))
+        try store.addCard(repositoryID: project.id, title: "Keep me")
+        // The remote was renamed on GitHub as well.
+        try """
+            [remote "origin"]
+            \turl = https://github.com/me/NewName.git
+            """.write(toFile: path + "/.git/config", atomically: true, encoding: .utf8)
+
+        let result = try store.moveLocalRepository(at: path, into: parent, name: "NewName")
+
+        #expect(result.newPath == root.appending(path: "Code/NewName").path)
+        #expect(!FileManager.default.fileExists(atPath: path))
+        let renamed = try #require(try store.repository(localPath: result.newPath))
+        #expect(renamed.id == project.id)
+        #expect(renamed.name == "NewName")
+        #expect(renamed.githubFullName?.lowercased() == "me/newname")
+        #expect(try store.cards(repositoryID: renamed.id).map(\.title) == ["Keep me"])
+        // The parent location still covers the renamed clone.
+        #expect(result.addedSearchPath == nil)
+    }
+
+    @Test func renamingRefusesInvalidNames() throws {
+        let path = try makeRepository("app", origin: nil)
+        for name in ["", "  ", "a/b", ".", ".."] {
+            #expect(throws: CockpitError.self) { try store.moveLocalRepository(at: path, into: root.path, name: name) }
+        }
+        #expect(throws: CockpitError.self) { try store.moveLocalRepository(at: path, into: root.path, name: "app") }
+        #expect(FileManager.default.fileExists(atPath: path + "/.git/config"))
+    }
+
     @Test func movingReplacesALocationThatWasTheRepositoryItself() throws {
         let path = try makeRepository("solo", origin: nil)
         _ = try store.addLocalRepositories(at: path)

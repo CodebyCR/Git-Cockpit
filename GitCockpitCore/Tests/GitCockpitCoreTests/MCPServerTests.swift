@@ -102,4 +102,23 @@ struct MCPServerTests {
         #expect(result.text.contains("to/app"))
         #expect(FileManager.default.fileExists(atPath: root.appending(path: "to/app/.git/config").path))
     }
+
+    @Test func renamesARepositoryThroughTheTool() async throws {
+        let root = URL(fileURLWithPath: CockpitStore.canonicalPath(
+            FileManager.default.temporaryDirectory.appending(path: "gitcockpit-mcp-\(UUID().uuidString)").path
+        ))
+        let repository = root.appending(path: "Code/OldName")
+        try FileManager.default.createDirectory(at: repository.appending(path: ".git"), withIntermediateDirectories: true)
+        try "[core]\n".write(to: repository.appending(path: ".git/config"), atomically: true, encoding: .utf8)
+        _ = try await callTool("add_repository", #"{"path":"\#(repository.path)"}"#)
+
+        let result = try await callTool(
+            "move_repository",
+            #"{"project":"OldName","folder":"\#(root.path)/Code","name":"NewName"}"#
+        )
+
+        #expect(!result.isError)
+        #expect(result.text.contains("Code/NewName"))
+        #expect(FileManager.default.fileExists(atPath: root.appending(path: "Code/NewName/.git/config").path))
+    }
 }
