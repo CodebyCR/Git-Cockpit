@@ -2,13 +2,13 @@
 //  CockpitStore+Move.swift
 //  GitCockpitCore
 //
-//  Moving a local clone to another folder while keeping its project
+//  Moving or renaming a local clone while keeping its project
 //  (notes, cards and tags) attached.
 //
 
 import Foundation
 
-/// Result of `CockpitStore.moveLocalRepository(at:into:)`.
+/// Result of `CockpitStore.moveLocalRepository(at:into:name:)`.
 public struct MoveRepositoryResult: Sendable {
     public var oldPath: String
     public var newPath: String
@@ -18,13 +18,15 @@ public struct MoveRepositoryResult: Sendable {
 }
 
 extension CockpitStore {
-    /// Moves the repository at `path` into `folder` (keeping its folder name) and points its
-    /// project to the new path. If no location covers the new place, the repository itself
-    /// becomes a location, so the app keeps showing it.
+    /// Moves the repository at `path` into `folder` and points its project to the new path.
+    /// The clone keeps its folder name unless `name` gives a new one; to only rename it, pass
+    /// its current parent folder. If no location covers the new place, the repository itself
+    /// becomes a location, so the app keeps showing it. The project's GitHub repository is read
+    /// again from `origin`, so a renamed remote is picked up as well.
     ///
     /// The folder is moved first; if updating the database fails, it is moved back.
     @discardableResult
-    public func moveLocalRepository(at path: String, into folder: String) throws -> MoveRepositoryResult {
+    public func moveLocalRepository(at path: String, into folder: String, name: String? = nil) throws -> MoveRepositoryResult {
         let fileManager = FileManager.default
         let source = Self.canonicalPath(path)
         let destinationFolder = Self.canonicalPath(folder)
@@ -40,10 +42,10 @@ extension CockpitStore {
             throw CockpitError.invalidInput("A repository cannot be moved into itself.")
         }
 
-        let destination = URL(fileURLWithPath: destinationFolder)
-            .appending(path: URL(fileURLWithPath: source).lastPathComponent).path
+        let folderName = try Self.validatedFolderName(name) ?? URL(fileURLWithPath: source).lastPathComponent
+        let destination = URL(fileURLWithPath: destinationFolder).appending(path: folderName).path
         guard destination != source else {
-            throw CockpitError.invalidInput("'\(source)' already is in '\(destinationFolder)'.")
+            throw CockpitError.invalidInput("'\(source)' already is in '\(destinationFolder)' under that name.")
         }
         guard !fileManager.fileExists(atPath: destination) else {
             throw CockpitError.duplicate("'\(destination)'")
@@ -67,9 +69,11 @@ extension CockpitStore {
         let name = URL(fileURLWithPath: destination).lastPathComponent
         let repository: RepositoryWrapper
         if let existing = try self.repository(localPath: source) {
+            let githubFullName = GitRemote.originURL(ofRepositoryAt: destination).flatMap(GitRemote.gitHubFullName)
+                ?? existing.githubFullName
             try database.run(
-                "UPDATE repository_wrapper SET local_path = ?, name = ?, updated_at = ? WHERE id = ?;",
-                [destination, name, Date.now, existing.id]
+                "UPDATE repository_wrapper SET local_path = ?, name = ?, github_full_name = ?, updated_at = ? WHERE id = ?;",
+                [destination, name, githubFullName, Date.now, existing.id]
             )
             repository = try self.repository(id: existing.id)!
         } else {
@@ -85,5 +89,15 @@ extension CockpitStore {
         let added = covered ? nil : try addSearchPath(destination).path
 
         return MoveRepositoryResult(oldPath: source, newPath: destination, addedSearchPath: added, repository: repository)
+    }
+
+    /// A new folder name for a clone: nil keeps the current one, otherwise it must be a single path component.
+    static func validatedFolderName(_ name: String?) throws -> String? {
+        guard let name else { return nil }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !trimmed.contains("/"), trimmed != ".", trimmed != ".." else {
+            throw CockpitError.invalidInput("'\(name)' is not a valid folder name.")
+        }
+        return trimmed
     }
 }

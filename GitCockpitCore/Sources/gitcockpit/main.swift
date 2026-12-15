@@ -41,7 +41,8 @@ COMMANDS
   add <path>...                       Add a repository or a folder with repositories
   clone <url|owner/repo> [--into <folder>]
                                       git clone, then add the new repository
-  move <path|project> <folder>        Move a repository into a folder; board, notes and tags follow
+  move <path|project> <folder> [--name <new>]
+                                      Move (and/or rename) a repository; board, notes and tags follow
   duplicates [<project>] [--json] [--no-git]
                                       Repositories cloned more than once, the state of each clone,
                                       which one to keep and which can be removed safely
@@ -123,14 +124,14 @@ do {
     }
 }
 
-@MainActor func move(_ reference: String, into folder: String) throws {
+@MainActor func move(_ reference: String, into folder: String, name: String?) throws {
     let expanded = (reference as NSString).expandingTildeInPath
     let path = FileManager.default.fileExists(atPath: expanded)
         ? expanded
         : try store.findRepository(reference).localPath
     guard let path else { fail("'\(reference)' has no local clone") }
 
-    let result = try store.moveLocalRepository(at: path, into: folder)
+    let result = try store.moveLocalRepository(at: path, into: folder, name: name)
     print("Moved \(tildePath(result.oldPath)) → \(tildePath(result.newPath))")
     if let location = result.addedSearchPath {
         print("Added location \(tildePath(location))")
@@ -367,8 +368,9 @@ do {
         guard let reference = arguments.first else { fail("clone needs a URL or owner/repo", code: 64) }
         try clone(reference, into: folder)
     case "move", "mv":
+        let name = takeOption("--name")
         guard arguments.count == 2 else { fail("move needs a repository and a destination folder", code: 64) }
-        try move(arguments[0], into: arguments[1])
+        try move(arguments[0], into: arguments[1], name: name)
     case "duplicates", "dupes":
         let json = takeFlag("--json")
         let readGit = !takeFlag("--no-git")

@@ -23,6 +23,7 @@ swift test
 ```sh
 gitcockpit add ~/Code/my-app ~/Projects         # a repository or a folder with repositories
 gitcockpit clone owner/repo --into ~/Code         # git clone, then add (also full URLs)
+gitcockpit move <project> <folder> [--name <new>] # move and/or rename a clone; board, notes and tags follow
 gitcockpit duplicates [project]                   # clones of the same upstream: state, which to keep, which can go
 gitcockpit duplicates --json                      # same as JSON (add --no-git to skip the git calls)
 gitcockpit agents <project>                       # the agents column: handoffs, plans, status, reports
@@ -92,6 +93,7 @@ Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json
 | `search` | Search project names, paths, GitHub names, cards and notes |
 | `find_duplicates` | Repositories cloned more than once (optionally for one `project`): git state per clone, `diverged`, `recommended_keep`, `safe_to_remove` + `blockers`, `advice` |
 | `add_repository` | Register a local repository or a folder with repositories |
+| `move_repository` | Move a local clone into another folder and/or rename it (`name`); the project follows and its GitHub repository is read again from `origin` |
 | `write_agent_entry` | Store a handoff, plan, status, report or note in the agents column (or update one via `entry_id`) |
 | `list_agent_entries` | The agents column of a project, optionally filtered by kind or card |
 | `read_agent_entry` | One entry with its full content |
