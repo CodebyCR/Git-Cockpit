@@ -26,7 +26,11 @@ extension CockpitStore {
     ///
     /// The folder is moved first; if updating the database fails, it is moved back.
     @discardableResult
-    public func moveLocalRepository(at path: String, into folder: String, name: String? = nil) throws -> MoveRepositoryResult {
+    public func moveLocalRepository(
+        at path: String,
+        into folder: String,
+        name: String? = nil
+    ) throws -> MoveRepositoryResult {
         let fileManager = FileManager.default
         let source = Self.canonicalPath(path)
         let destinationFolder = Self.canonicalPath(folder)
@@ -72,7 +76,10 @@ extension CockpitStore {
             let githubFullName = GitRemote.originURL(ofRepositoryAt: destination).flatMap(GitRemote.gitHubFullName)
                 ?? existing.githubFullName
             try database.run(
-                "UPDATE repository_wrapper SET local_path = ?, name = ?, github_full_name = ?, updated_at = ? WHERE id = ?;",
+                """
+                UPDATE repository_wrapper SET local_path = ?, name = ?, github_full_name = ?, updated_at = ?
+                WHERE id = ?;
+                """,
                 [destination, name, githubFullName, Date.now, existing.id]
             )
             repository = try self.repository(id: existing.id)!
