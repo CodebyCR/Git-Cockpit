@@ -103,6 +103,7 @@ public final class SQLiteDatabase: @unchecked Sendable {
         }
 
         sqlite3_busy_timeout(handle, 5_000)
+        registerSearchKeyFunction()
         try execute("PRAGMA foreign_keys = ON;")
         if path != ":memory:" {
             // WAL lets the app and the MCP CLI read and write concurrently.
@@ -112,6 +113,18 @@ public final class SQLiteDatabase: @unchecked Sendable {
 
     deinit {
         sqlite3_close(handle)
+    }
+
+    /// `search_key(text)` in SQL: `SearchKey.make`, so queries can match "Git Cockpit" against "Git-Cockpit".
+    private func registerSearchKeyFunction() {
+        sqlite3_create_function_v2(handle, "search_key", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nil, { context, _, arguments in
+            guard let value = arguments?[0], sqlite3_value_type(value) != SQLITE_NULL,
+                  let text = sqlite3_value_text(value) else {
+                sqlite3_result_null(context)
+                return
+            }
+            sqlite3_result_text(context, SearchKey.make(String(cString: text)), -1, sqliteTransient)
+        }, nil, nil, nil)
     }
 
     // MARK: Execution

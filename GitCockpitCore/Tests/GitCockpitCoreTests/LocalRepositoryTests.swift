@@ -106,6 +106,23 @@ struct LocalRepositoryTests {
         #expect(try store.search("   ").isEmpty)
     }
 
+    @Test func searchIgnoresSpacesAndPunctuation() throws {
+        let project = try store.upsertRepository(name: "Git-Cockpit", localPath: "/g", githubFullName: "me/git_cockpit")
+        try store.addCard(repositoryID: project.id, title: "Café-Menü bauen")
+        let tag = try store.createTag(name: "Swift UI", red: 0, green: 0, blue: 1)
+        try store.setTags([tag.id], forRepository: project.id)
+
+        #expect(try store.search("Git Cockpit").projects.map(\.id) == [project.id])
+        #expect(try store.search("gitcockpit").projects.map(\.id) == [project.id])
+        #expect(try store.search("cafe menu").cards.map(\.title) == ["Café-Menü bauen"])
+        #expect(try store.search("#swiftui").tags.map(\.name) == ["Swift UI"])
+
+        #expect(SearchKey.make("Git-Cockpit (Café)") == "gitcockpitcafe")
+        #expect(SearchKey.matches("Git-Cockpit", query: "git cockpit"))
+        #expect(!SearchKey.matches("Git-Cockpit", query: "cockpits"))
+        #expect(SearchKey.matches("100% done", query: "%"))
+    }
+
     @Test func searchFindsProjectsByTag() throws {
         let app = try store.upsertRepository(name: "App", localPath: "/a", githubFullName: nil)
         let lib = try store.upsertRepository(name: "Lib", localPath: "/l", githubFullName: nil)

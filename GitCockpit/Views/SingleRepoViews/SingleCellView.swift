@@ -146,10 +146,24 @@ struct RepositoryActions: View {
 
         Button("Show in Finder", systemImage: "folder") { repository.showLocal() }
         Button("Open in Terminal", systemImage: "terminal") { repository.openInTerminal() }
-        Button("Move…", systemImage: "folder.badge.gearshape") {
-            dataStore.chooseDestinationAndMove(repository)
+        Menu("Move To", systemImage: "folder.badge.gearshape") {
+            ForEach(dataStore.moveDestinations(for: repository), id: \.self) { folder in
+                Button((folder as NSString).abbreviatingWithTildeInPath) {
+                    Task { await dataStore.moveRepository(repository, into: folder) }
+                }
+            }
+            if !dataStore.moveDestinations(for: repository).isEmpty { Divider() }
+            Button("Choose Folder…") { dataStore.chooseDestinationAndMove(repository) }
+            Button("Sort into Language Folder…") {
+                dataStore.languageSort = LanguageSortRequest(
+                    root: dataStore.languageSortRoot(for: repository), source: repository.pathToRoot
+                )
+            }
         }
         .disabled(dataStore.movingPaths.contains(repository.pathToRoot))
+        Button("Clean Up Merged Branches…", systemImage: "arrow.triangle.branch") {
+            dataStore.branchCleanup = BranchCleanupRequest(path: repository.pathToRoot, title: repository.displayName)
+        }
         if let url = repository.remoteWebURL {
             Button("Open Remote", systemImage: "safari") { NSWorkspace.shared.open(url) }
         }

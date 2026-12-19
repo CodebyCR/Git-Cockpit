@@ -86,6 +86,7 @@ final class AppDataStore {
 
         reload()
         watchExternalChanges()
+        startPeriodicAutoTagRefresh()
     }
 
     static var preview: AppDataStore {
@@ -249,11 +250,25 @@ final class AppDataStore {
         }
         do {
             try await store.syncLocalRepositories(records)
+            try await store.refreshAutoTags()
         } catch {
             errorMessage = error.localizedDescription
         }
         reload()
     }
+
+    // MARK: Automatic tags (helpers in the extension at the end of the file)
+
+    /// Commits don't produce file events in the locations, and "today" changes at midnight:
+    /// the automatic tags are refreshed every 15 minutes.
+    @ObservationIgnored private var autoTagTask: Task<Void, Never>?
+
+    // MARK: Maintenance sheets
+
+    /// Shows the "Clean Up Merged Branches" sheet.
+    var branchCleanup: BranchCleanupRequest?
+    /// Shows the "Sort by Language" sheet.
+    var languageSort: LanguageSortRequest?
 
     /// Repository paths currently being moved (a move across volumes copies and can take a while).
     private(set) var movingPaths: Set<String> = []
@@ -421,6 +436,7 @@ final class AppDataStore {
     /// Adds `tag` to the local repository at `path` (drag and drop onto a sidebar tag).
     @discardableResult
     func addTag(_ tag: TagModel, toRepositoryAt path: String) -> Bool {
+        guard !tag.isAutomatic else { return false }
         guard let repository = repositories.first(where: { $0.pathToRoot == path }) else { return false }
         let current = tags(for: repository)
         guard !current.contains(where: { $0.id == tag.id }) else { return true }
@@ -526,5 +542,54 @@ extension AppDataStore {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+}
+
+// MARK: - Automatic tags and moving
+
+extension AppDataStore {
+    /// Refreshes the automatic tags every 15 minutes (see `autoTagTask`).
+    func startPeriodicAutoTagRefresh() {
+        autoTagTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15 * 60))
+                await self?.refreshAutoTags()
+            }
+        }
+    }
+
+    /// Built-in tags assigned from the commit activity (Latest, Today's/Week's Favorite, Stale).
+    var autoTags: [TagModel] {
+        AutoTag.allCases.compactMap { key in tags.first { $0.autoTag == key } }
+    }
+
+    /// Tags a person can assign: everything except the automatic ones.
+    var assignableTags: [TagModel] {
+        tags.filter { !$0.isAutomatic }
+    }
+
+    /// Recomputes the automatic tags; called after every scan and by the periodic refresh.
+    func refreshAutoTags() async {
+        do {
+            if try await store.refreshAutoTags() { reload() }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Folders the "Move To" menu offers: the locations, except the folder the repository is in
+    /// and locations inside the repository itself.
+    func moveDestinations(for repository: RepositoryModel) -> [String] {
+        let path = repository.pathToRoot
+        let parent = URL(fileURLWithPath: path).deletingLastPathComponent().path
+        return searchPaths.map(\.path).filter { $0 != parent && $0 != path && !$0.hasPrefix(path + "/") }
+    }
+
+    /// Default root for sorting one repository into a language folder: the location that contains
+    /// it (".../Code" → ".../Code/Swift"), else the folder above its parent.
+    func languageSortRoot(for repository: RepositoryModel) -> String {
+        let path = repository.pathToRoot
+        let containing = searchPaths.map(\.path).filter { path.hasPrefix($0 + "/") }.max { $0.count < $1.count }
+        return containing ?? URL(fileURLWithPath: path).deletingLastPathComponent().deletingLastPathComponent().path
     }
 }

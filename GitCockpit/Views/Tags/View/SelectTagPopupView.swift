@@ -19,19 +19,19 @@ struct SelectTagPopupView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if dataStore.tags.isEmpty {
+            if dataStore.assignableTags.isEmpty {
                 Text("No tags yet")
                     .foregroundStyle(.secondary)
                     .padding()
             } else {
-                List(dataStore.tags) { tag in
+                List(dataStore.assignableTags) { tag in
                     Toggle(isOn: binding(for: tag)) {
                         SingleTagView(tag: tag)
                     }
                     .toggleStyle(.checkbox)
                 }
                 .listStyle(.plain)
-                .frame(height: min(CGFloat(dataStore.tags.count) * 30 + 12, 260))
+                .frame(height: min(CGFloat(dataStore.assignableTags.count) * 30 + 12, 260))
             }
 
             Divider()

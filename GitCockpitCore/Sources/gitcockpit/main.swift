@@ -43,6 +43,13 @@ COMMANDS
                                       git clone, then add the new repository
   move <path|project> <folder> [--name <new>]
                                       Move (and/or rename) a repository; board, notes and tags follow
+  prune-branches [<project>] [--fetch] [--delete] [--json]
+                                      Local branches already in main (also squash merges); --delete
+                                      removes them. Without a project: every repository
+  sort-by-language <root> [--from <folder>] [--apply] [--json]
+                                      Sort the repositories inside --from (default: <root>) into
+                                      <root>/<Language>/ by main language; --apply moves them
+  auto-tags                           Update the automatic tags (Latest, Today's/Week's Favorite, Stale)
   duplicates [<project>] [--json] [--no-git]
                                       Repositories cloned more than once, the state of each clone,
                                       which one to keep and which can be removed safely
@@ -136,6 +143,65 @@ do {
     if let location = result.addedSearchPath {
         print("Added location \(tildePath(location))")
     }
+}
+
+@MainActor func pruneBranches(project: String?, fetch: Bool, delete: Bool, json: Bool) async throws {
+    var reports = try await store.mergedBranchReports(project: project, fetch: fetch)
+    if delete { reports = reports.map { MergedBranches.delete($0) } }
+    if json { return try printJSON(reports) }
+    guard !reports.isEmpty else { return print("No local repository has merged branches.") }
+
+    for report in reports {
+        print("\(report.projectName)  \(tildePath(report.path))" + (report.base.map { "  (base \($0))" } ?? ""))
+        for name in report.deleted { print("  ✗ \(name)  deleted") }
+        for branch in report.branches {
+            let how = branch.reason == .squashMerged ? "squash-merged" : "merged"
+            let gone = branch.upstreamGone ? ", remote branch gone" : ""
+            print("  • \(branch.name)  \(how)\(gone), \(relative(branch.lastCommitDate))")
+        }
+        for error in report.errors { print("  ! \(error)") }
+        if report.branches.isEmpty, report.deleted.isEmpty, report.errors.isEmpty { print("  nothing to clean up") }
+    }
+    if !delete, reports.contains(where: { !$0.branches.isEmpty }) {
+        print("\nRun again with --delete to remove the listed branches.")
+    }
+}
+
+@MainActor func sortByLanguage(root: String, from: String?, apply: Bool, json: Bool) async throws {
+    let root = (root as NSString).expandingTildeInPath
+    let source = from.map { ($0 as NSString).expandingTildeInPath } ?? root
+    var plan = try await store.languageSortPlan(paths: try store.localRepositoryPaths(inside: source), into: root)
+    if apply { plan = try store.applyLanguageSort(plan, root: root) }
+    if json { return try printJSON(plan) }
+    guard !plan.isEmpty else { return print("No repositories in \(tildePath(source)).") }
+
+    for entry in plan {
+        let language = entry.language ?? "?"
+        let line: String = switch entry.status {
+        case .move: "→ \(tildePath(entry.destinationFolder ?? ""))/"
+        case .moved: "moved to \(tildePath(entry.newPath ?? ""))"
+        case .alreadySorted: "already sorted"
+        case .unknownLanguage: "no programming language found, stays"
+        case .conflict: "\(tildePath(entry.destinationFolder ?? ""))/ already has a folder with this name, stays"
+        case .failed: "failed: \(entry.error ?? "")"
+        }
+        print("  \(entry.projectName)  [\(language)]  \(line)")
+    }
+    if !apply, plan.contains(where: { $0.status == .move }) {
+        print("\nRun again with --apply to move the repositories marked with →.")
+    }
+}
+
+@MainActor func autoTags() async throws {
+    let changed = try await store.refreshAutoTags()
+    let tags = try store.tags().filter(\.isAutomatic)
+    let assigned = try store.repositoryTagIDs()
+    let names = Dictionary(uniqueKeysWithValues: try store.repositories().map { ($0.id, $0.name) })
+    for tag in tags {
+        let projects = assigned.filter { $0.value.contains(tag.id) }.keys.compactMap { names[$0] }.sorted()
+        print("\(tag.name) (\(projects.count)): \(projects.joined(separator: ", "))")
+    }
+    if !changed { print("(unchanged)") }
 }
 
 @MainActor func clone(_ reference: String, into folder: String) throws {
@@ -371,6 +437,19 @@ do {
         let name = takeOption("--name")
         guard arguments.count == 2 else { fail("move needs a repository and a destination folder", code: 64) }
         try move(arguments[0], into: arguments[1], name: name)
+    case "prune-branches", "prune":
+        let json = takeFlag("--json")
+        let fetch = takeFlag("--fetch")
+        let delete = takeFlag("--delete")
+        try await pruneBranches(project: arguments.first, fetch: fetch, delete: delete, json: json)
+    case "sort-by-language":
+        let json = takeFlag("--json")
+        let apply = takeFlag("--apply")
+        let from = takeOption("--from")
+        guard let root = arguments.first else { fail("sort-by-language needs a root folder", code: 64) }
+        try await sortByLanguage(root: root, from: from, apply: apply, json: json)
+    case "auto-tags":
+        try await autoTags()
     case "duplicates", "dupes":
         let json = takeFlag("--json")
         let readGit = !takeFlag("--no-git")
