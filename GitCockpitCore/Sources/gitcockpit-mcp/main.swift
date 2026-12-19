@@ -46,8 +46,8 @@ do {
     let store = try CockpitStore(url: databaseURL)
     log("Using database \(databaseURL.path)")
     let server = MCPServer(store: store, issues: IssueSyncService(store: store))
-    await server.run()
+    try await server.run()
 } catch {
-    log("Failed to start: \(error.localizedDescription)")
+    log("Stopped: \(error.localizedDescription)")
     exit(1)
 }

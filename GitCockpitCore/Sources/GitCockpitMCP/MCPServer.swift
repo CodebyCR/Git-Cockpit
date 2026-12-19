@@ -2,17 +2,18 @@
 //  MCPServer.swift
 //  GitCockpitMCP
 //
-//  Minimal Model Context Protocol server (JSON-RPC 2.0, newline-delimited over stdio)
-//  exposing Git Cockpit projects, notes and kanban cards as tools.
+//  Model Context Protocol server exposing Git Cockpit projects, notes and kanban cards as tools.
+//  The protocol (JSON-RPC, version negotiation, stdio framing) comes from the official Swift SDK
+//  (modelcontextprotocol/swift-sdk); this file only describes the tools and runs them.
 //
 
 import Foundation
 import GitCockpitCore
+import MCP
 
-public final class MCPServer {
+public final class MCPServer: Sendable {
     public static let serverName = "gitcockpit"
-    public static let serverVersion = "0.2.0"
-    static let supportedProtocolVersions = ["2025-06-18", "2025-03-26", "2024-11-05"]
+    public static let serverVersion = "0.3.0"
 
     private let store: CockpitStore
     private let issues: IssueSyncService
@@ -23,101 +24,60 @@ public final class MCPServer {
         self.issues = issues
     }
 
-    /// Reads requests from stdin and writes responses to stdout until EOF.
-    public func run() async {
-        while let line = readLine(strippingNewline: true) {
-            guard !line.trimmingCharacters(in: .whitespaces).isEmpty else { continue }
-            if let response = await handle(line: line) {
-                FileHandle.standardOutput.write(Data((response + "\n").utf8))
-            }
-        }
+    /// Serves MCP over stdio until stdin closes. Throws when reading or writing fails.
+    public func run() async throws {
+        let server = await makeServer()
+        try await server.start(transport: StdioTransport())
+        try await server.waitUntilFinished()
     }
 
-    /// Handles one JSON-RPC message. Returns the serialized response, or nil for notifications.
-    public func handle(line: String) async -> String? {
-        guard let data = line.data(using: .utf8),
-              let message = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        else {
-            return serialize(errorResponse(id: NSNull(), code: -32700, message: "Parse error"))
+    /// An SDK server with all tools and prompts registered, ready to start on any transport.
+    public func makeServer() async -> Server {
+        let server = Server(
+            name: Self.serverName,
+            version: Self.serverVersion,
+            instructions: Self.instructions,
+            capabilities: Server.Capabilities(prompts: .init(listChanged: false), tools: .init(listChanged: false))
+        )
+        for tool in Self.tools {
+            let name = tool.name
+            await server.addTool(tool.sdkTool) { [self] arguments, _ in
+                await callTool(name, Arguments(arguments))
+            }
         }
-
-        guard let method = message["method"] as? String else {
-            // A response from the client (we never send requests) — ignore.
-            return nil
+        for prompt in Self.prompts {
+            await server.addPrompt(prompt.sdkPrompt) { values, _ in
+                GetPrompt.Result(
+                    messages: [.user(.text(prompt.text(values)))],
+                    description: prompt.description
+                )
+            }
         }
-
-        let id = message["id"]
-        let params = message["params"] as? [String: Any] ?? [:]
-        let isNotification = id == nil
-
-        let result: Result<[String: Any], RPCError>
-        switch method {
-        case "initialize":
-            result = .success(initialize(params))
-        case "ping":
-            result = .success([:])
-        case "tools/list":
-            result = .success(["tools": Self.tools.map(\.definition)])
-        case "tools/call":
-            result = await callTool(params)
-        case "prompts/list":
-            result = .success(["prompts": Self.prompts.map(\.definition)])
-        case "prompts/get":
-            result = getPrompt(params)
-        case let notification where notification.hasPrefix("notifications/"):
-            return nil
-        default:
-            result = .failure(RPCError(code: -32601, message: "Method not found: \(method)"))
-        }
-
-        if isNotification { return nil }
-
-        switch result {
-        case .success(let value):
-            return serialize(["jsonrpc": "2.0", "id": id!, "result": value])
-        case .failure(let error):
-            return serialize(errorResponse(id: id!, code: error.code, message: error.message))
-        }
+        return server
     }
 
     // MARK: - Lifecycle
 
-    private func initialize(_ params: [String: Any]) -> [String: Any] {
-        let requested = params["protocolVersion"] as? String
-        let version = requested.flatMap { Self.supportedProtocolVersions.contains($0) ? $0 : nil }
-            ?? Self.supportedProtocolVersions[0]
+    static let instructions = """
+    Git Cockpit manages the user's git repositories as projects. Each project has free-form notes \
+    and a kanban board (columns: backlog, todo, in_progress, done). Cards can be turned into GitHub \
+    issues; moving a linked card to "done" closes the issue. Reference projects by id, owner/repo, \
+    local path or name (use list_projects first).
 
-        return [
-            "protocolVersion": version,
-            "capabilities": ["tools": ["listChanged": false], "prompts": ["listChanged": false]],
-            "serverInfo": ["name": Self.serverName, "version": Self.serverVersion],
-            "instructions": """
-            Git Cockpit manages the user's git repositories as projects. Each project has free-form notes \
-            and a kanban board (columns: backlog, todo, in_progress, done). Cards can be turned into GitHub \
-            issues; moving a linked card to "done" closes the issue. Reference projects by id, owner/repo, \
-            local path or name (use list_projects first).
+    Agents column: every board also has a column for agents. When you start working on a project, \
+    call get_project: it returns the latest handoff a previous session left. While working, keep a \
+    'status' or 'plan' entry up to date with write_agent_entry; before you stop, write a 'handoff' entry \
+    (what was done, what is open, next steps, pitfalls) and link it to the card you worked on. \
+    Pass your session id or link as 'session' so a human can jump back in.
 
-            Agents column: every board also has a column for agents. When you start working on a project, \
-            call get_project: it returns the latest handoff a previous session left. While working, keep a \
-            'status' or 'plan' entry up to date with write_agent_entry; before you stop, write a 'handoff' entry \
-            (what was done, what is open, next steps, pitfalls) and link it to the card you worked on. \
-            Pass your session id or link as 'session' so a human can jump back in.
+    Duplicate clones: find_duplicates says which clone to keep (recommended_keep) and, per clone, \
+    whether deleting it loses anything (safe_to_remove, blockers). Never delete a clone whose \
+    safe_to_remove is not true, and ask the user before deleting anything.
 
-            Duplicate clones: find_duplicates says which clone to keep (recommended_keep) and, per clone, \
-            whether deleting it loses anything (safe_to_remove, blockers). Never delete a clone whose \
-            safe_to_remove is not true, and ask the user before deleting anything.
-
-            The prompts start_work, handoff and clean_up_duplicates describe these workflows step by step.
-            """
-        ]
-    }
+    The prompts start_work, handoff and clean_up_duplicates describe these workflows step by step.
+    """
 
     // MARK: - Tools
-
-    struct RPCError: Error {
-        let code: Int
-        let message: String
-    }
 
     struct Tool {
         let name: String
@@ -128,24 +88,28 @@ public final class MCPServer {
         var readOnly = false
         var destructive = false
 
-        var definition: [String: Any] {
+        var inputSchema: [String: Any] {
             [
-                "name": name,
-                "title": title,
-                "description": description,
-                "inputSchema": [
-                    "type": "object",
-                    "properties": properties,
-                    "required": required,
-                    "additionalProperties": false
-                ],
-                "annotations": [
-                    "title": title,
-                    "readOnlyHint": readOnly,
-                    "destructiveHint": destructive,
-                    "openWorldHint": name.contains("issue")
-                ]
+                "type": "object",
+                "properties": properties,
+                "required": required,
+                "additionalProperties": false
             ]
+        }
+
+        var sdkTool: MCP.Tool {
+            MCP.Tool(
+                name: name,
+                description: description,
+                inputSchema: Value(json: inputSchema),
+                title: title,
+                annotations: MCP.Tool.Annotations(
+                    title: title,
+                    readOnlyHint: readOnly,
+                    destructiveHint: destructive,
+                    openWorldHint: name.contains("issue")
+                )
+            )
         }
     }
 
@@ -159,25 +123,13 @@ public final class MCPServer {
         "description": "Kanban column."
     ] }
 
-
-    private func callTool(_ params: [String: Any]) async -> Result<[String: Any], RPCError> {
-        guard let name = params["name"] as? String else {
-            return .failure(RPCError(code: -32602, message: "Missing tool name"))
-        }
-        guard Self.tools.contains(where: { $0.name == name }) else {
-            return .failure(RPCError(code: -32602, message: "Unknown tool: \(name)"))
-        }
-        let arguments = Arguments(params["arguments"] as? [String: Any] ?? [:])
-
-        // Tool failures are reported as results with isError, so the model can react to them.
+    /// Tool failures are reported as results with isError and the error's own message, so the
+    /// model can react to them (the SDK would replace messages of non-LocalizedErrors).
+    private func callTool(_ name: String, _ arguments: Arguments) async -> CallTool.Result {
         do {
-            let text = try await runTool(name, arguments)
-            return .success(["content": [["type": "text", "text": text]], "isError": false])
+            return .text(try await runTool(name, arguments))
         } catch {
-            return .success([
-                "content": [["type": "text", "text": error.localizedDescription]],
-                "isError": true
-            ])
+            return .error(error.localizedDescription)
         }
     }
 
@@ -403,42 +355,37 @@ public final class MCPServer {
         String(decoding: try encoder.encode(value), as: UTF8.self)
     }
 
-    private func errorResponse(id: Any, code: Int, message: String) -> [String: Any] {
-        ["jsonrpc": "2.0", "id": id, "error": ["code": code, "message": message]]
-    }
-
-    private func serialize(_ object: [String: Any]) -> String {
-        guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes]) else {
-            return #"{"jsonrpc":"2.0","id":null,"error":{"code":-32603,"message":"Internal error"}}"#
-        }
-        return String(decoding: data, as: UTF8.self)
-    }
 }
 
 // MARK: - Argument parsing
 
 struct Arguments {
-    private let values: [String: Any]
+    private let values: [String: Value]
 
-    init(_ values: [String: Any]) { self.values = values }
+    init(_ values: [String: Value]) { self.values = values }
 
-    func string(_ key: String) -> String? { values[key] as? String }
+    func string(_ key: String) -> String? { values[key]?.stringValue }
 
     /// True if the key is present, even with a null value.
     func has(_ key: String) -> Bool { values[key] != nil }
 
     func int(_ key: String) -> Int64? {
-        if let number = values[key] as? NSNumber { return number.int64Value }
-        if let text = values[key] as? String { return Int64(text) }
-        return nil
+        switch values[key] {
+        case .int(let value): Int64(value)
+        case .double(let value) where value.rounded() == value: Int64(exactly: value)
+        case .string(let text): Int64(text)
+        default: nil
+        }
     }
 
-    func stringArray(_ key: String) -> [String] { values[key] as? [String] ?? [] }
+    func stringArray(_ key: String) -> [String] { values[key]?.arrayValue?.compactMap(\.stringValue) ?? [] }
 
     func bool(_ key: String) -> Bool? {
-        if let value = values[key] as? Bool { return value }
-        if let text = values[key] as? String { return Bool(text.lowercased()) }
-        return nil
+        switch values[key] {
+        case .bool(let value): value
+        case .string(let text): Bool(text.lowercased())
+        default: nil
+        }
     }
 
     func requiredString(_ key: String) throws -> String {
@@ -476,6 +423,25 @@ struct Arguments {
             throw CockpitError.invalidInput("Invalid status '\(raw)'. Allowed: \(allowed).")
         }
         return status
+    }
+}
+
+// MARK: - JSON values
+
+extension Value {
+    /// Converts the JSON-like literals of the tool catalog (dictionaries, arrays, strings,
+    /// numbers, booleans) into an SDK value.
+    init(json: Any) {
+        switch json {
+        case let value as Value: self = value
+        case let value as Bool: self = .bool(value)
+        case let value as Int: self = .int(value)
+        case let value as Double: self = .double(value)
+        case let value as String: self = .string(value)
+        case let value as [Any]: self = .array(value.map(Value.init(json:)))
+        case let value as [String: Any]: self = .object(value.mapValues(Value.init(json:)))
+        default: self = .null
+        }
     }
 }
 

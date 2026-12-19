@@ -86,14 +86,11 @@ struct AgentEntryTests {
     }
 
     @Test func mcpToolsWriteAndReadEntries() async throws {
-        let server = MCPServer(store: store, issues: IssueSyncService(store: store, tokenProvider: { nil }))
+        let connection = try await MCPTestConnection(store: store)
         func call(_ name: String, _ arguments: String) async throws -> String {
-            let line = #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"\#(name)","arguments":\#(arguments)}}"#
-            let response = try #require(await server.handle(line: line))
-            let object = try #require(JSONSerialization.jsonObject(with: Data(response.utf8)) as? [String: Any])
-            let result = try #require(object["result"] as? [String: Any])
-            #expect(result["isError"] as? Bool == false, "\(result)")
-            return try #require(((result["content"] as? [[String: Any]])?.first)?["text"] as? String)
+            let result = try await connection.callTool(name, arguments)
+            #expect(!result.isError, "\(result.text)")
+            return result.text
         }
 
         let written = try await call("write_agent_entry", #"{"project":"me/app","title":"Stand","content":"weiter mit X","agent":"Claude Code"}"#)
@@ -107,9 +104,10 @@ struct AgentEntryTests {
         let favorites = try await call("list_projects", #"{"favorites_only":true}"#)
         #expect(favorites.contains(#""favorite" : true"#))
 
-        let prompt = try #require(await server.handle(line: #"{"jsonrpc":"2.0","id":2,"method":"prompts/get","params":{"name":"handoff","arguments":{"project":"App"}}}"#))
+        let prompt = try await connection.promptText("handoff", ["project": "App"])
         #expect(prompt.contains("write_agent_entry"))
-        let prompts = try #require(await server.handle(line: #"{"jsonrpc":"2.0","id":3,"method":"prompts/list"}"#))
+        let prompts = try await connection.client.listPrompts().prompts.map(\.name)
         #expect(prompts.contains("start_work") && prompts.contains("clean_up_duplicates"))
+        await connection.close()
     }
 }

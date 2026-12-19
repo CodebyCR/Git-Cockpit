@@ -21,7 +21,9 @@ let package = Package(
         // into a location show up without polling.
         .package(url: "https://github.com/CodebyCR/Swift-Hotfolder.git", from: "2.0.0"),
         // GitHub's Markdown parser (cmark-gfm) for READMEs: tables, task lists, autolinks, raw HTML.
-        .package(url: "https://github.com/swiftlang/swift-cmark.git", branch: "gfm")
+        .package(url: "https://github.com/swiftlang/swift-cmark.git", branch: "gfm"),
+        // The official Model Context Protocol SDK: JSON-RPC, version negotiation and stdio transport.
+        .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", from: "1.0.0")
     ],
     targets: [
         // SQLite database, the store API and the GitHub client. Shared by app and CLI.
@@ -37,8 +39,12 @@ let package = Package(
             swiftSettings: strictSettings,
             linkerSettings: [.linkedLibrary("sqlite3")]
         ),
-        // Model Context Protocol server (JSON-RPC 2.0) on top of the store API.
-        .target(name: "GitCockpitMCP", dependencies: ["GitCockpitCore"], swiftSettings: strictSettings),
+        // Model Context Protocol server on top of the store API, built on the official MCP SDK.
+        .target(
+            name: "GitCockpitMCP",
+            dependencies: ["GitCockpitCore", .product(name: "MCP", package: "swift-sdk")],
+            swiftSettings: strictSettings
+        ),
         .executableTarget(name: "gitcockpit-mcp", dependencies: ["GitCockpitMCP"], swiftSettings: strictSettings),
         // Command line interface: list, add, clone, duplicates, search, stats, mcp.
         .executableTarget(
@@ -48,7 +54,7 @@ let package = Package(
         ),
         .testTarget(
             name: "GitCockpitCoreTests",
-            dependencies: ["GitCockpitCore", "GitCockpitMCP"],
+            dependencies: ["GitCockpitCore", "GitCockpitMCP", .product(name: "MCP", package: "swift-sdk")],
             swiftSettings: strictSettings
         )
     ],

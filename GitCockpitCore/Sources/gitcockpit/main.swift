@@ -397,7 +397,7 @@ do {
         let history = takeFlag("--history")
         try await stats(arguments.first, json: json, history: history)
     case "mcp":
-        await MCPServer(store: store, issues: IssueSyncService(store: store)).run()
+        try await MCPServer(store: store, issues: IssueSyncService(store: store)).run()
     default:
         fail("Unknown command '\(command)'. Run 'gitcockpit help'.", code: 64)
     }
