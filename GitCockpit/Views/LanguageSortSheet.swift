@@ -202,7 +202,8 @@ struct LanguageSortSheet: View {
                 paths = [request.source]
             }
             plan = try await store.languageSortPlan(paths: paths, into: root)
-            selected = Set(movable.map(\.path))
+            // Moving is opt-in: only a single repository (e.g. "Sort into Language Folder…") is ticked.
+            selected = movable.count == 1 ? Set(movable.map(\.path)) : []
         } catch {
             dataStore.errorMessage = error.localizedDescription
         }
