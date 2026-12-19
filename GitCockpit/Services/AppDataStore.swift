@@ -240,7 +240,8 @@ final class AppDataStore {
 
         // A newer scan (e.g. after adding another path) supersedes this one.
         guard generation == scanGeneration else { return }
-        repositories = scanned
+        // A rescan that finds the same clones leaves the library alone instead of redrawing every card.
+        if repositories != scanned { repositories = scanned }
         isScanning = false
 
         // Every local clone becomes (or stays) a project; empty projects of clones that are gone or

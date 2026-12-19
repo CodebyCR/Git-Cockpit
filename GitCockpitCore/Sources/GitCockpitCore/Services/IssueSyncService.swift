@@ -74,6 +74,21 @@ public struct IssueSyncService: Sendable {
         }
     }
 
+    /// Loads the open issues of the project's GitHub repository into the "GitHub Issues" column.
+    /// Issues that already have a card are left alone.
+    /// - Returns: The new cards.
+    @discardableResult
+    public func importOpenIssues(repositoryID: Int64) async throws -> [Card] {
+        guard let repository = try store.repository(id: repositoryID) else {
+            throw CockpitError.notFound("project #\(repositoryID)")
+        }
+        guard let fullName = repository.githubFullName else {
+            throw CockpitError.missingGitHubRepository(repository.name)
+        }
+        let issues = try await client.openIssues(token: try requireToken(), repository: fullName)
+        return try store.importIssues(issues, repositoryID: repositoryID)
+    }
+
     /// Pulls the state of all linked issues (optionally of one project) and moves cards accordingly.
     /// - Returns: The cards that changed.
     @discardableResult

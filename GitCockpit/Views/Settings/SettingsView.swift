@@ -32,8 +32,17 @@ struct SettingsView: View {
 
 // MARK: - General
 
+/// Preferences of the kanban board, shared by the board and the settings window.
+enum BoardSettings {
+    /// After adding a card, open it in the editor with the cursor in the description.
+    static let openEditorAfterAddKey = "board.openEditorAfterAdd"
+}
+
 private struct GeneralSettingsView: View {
     @Binding var themeMode: ThemeMode
+
+    @AppStorage(BoardSettings.openEditorAfterAddKey)
+    private var openEditorAfterAdd = true
 
     private var databasePath: String { CockpitStore.defaultDatabaseURL.path }
     private let mcpCommand = "claude mcp add gitcockpit -- /path/to/gitcockpit-mcp"
@@ -45,6 +54,15 @@ private struct GeneralSettingsView: View {
                     ForEach(ThemeMode.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
+            }
+
+            Section {
+                Toggle("Open new cards to add a description", isOn: $openEditorAfterAdd)
+            } header: {
+                Text("Board")
+            } footer: {
+                Text("After you add a card, its editor opens with the cursor in the description.")
+                    .foregroundStyle(.secondary)
             }
 
             Section {

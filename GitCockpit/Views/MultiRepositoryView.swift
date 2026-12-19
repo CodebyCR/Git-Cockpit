@@ -44,8 +44,19 @@ struct RepositoryLibraryView: View {
 
     @State private var selection: RepositoryModel.ID?
     @State private var isScrolling = false
+    @State private var gridWidth: CGFloat = 0
+    @FocusState private var isGridFocused: Bool
 
-    private let columns = [GridItem(.adaptive(minimum: 260, maximum: 400), spacing: 14)]
+    private static let minCardWidth: CGFloat = 260
+    private static let cardSpacing: CGFloat = 14
+    private static let gridPadding: CGFloat = 20
+    private let columns = [GridItem(.adaptive(minimum: minCardWidth, maximum: 400), spacing: cardSpacing)]
+
+    /// Cards per row, computed the way the adaptive grid fits them.
+    private var columnCount: Int {
+        let available = gridWidth - 2 * Self.gridPadding
+        return max(1, Int((available + Self.cardSpacing) / (Self.minCardWidth + Self.cardSpacing)))
+    }
 
     // MARK: Data
 
@@ -102,7 +113,16 @@ struct RepositoryLibraryView: View {
                     groups: groups
                 )
             }
-            .sorted { ($0.title ?? "").localizedStandardCompare($1.title ?? "") == .orderedAscending }
+            // Two locations can share a name (~/Code and /Volumes/Code). Without the path as a tie-breaker
+            // their order came from the dictionary and changed on every render: the sections swapped
+            // places ("flickered") whenever the store changed.
+            .sorted { lhs, rhs in
+                switch (lhs.title ?? "").localizedStandardCompare(rhs.title ?? "") {
+                case .orderedAscending: true
+                case .orderedDescending: false
+                case .orderedSame: lhs.id < rhs.id
+                }
+            }
     }
 
     private var selectedRepository: RepositoryModel? {
@@ -134,6 +154,8 @@ struct RepositoryLibraryView: View {
         .navigationTitle(title)
         .hiddenToolbarTitle()
         .toolbar { toolbar }
+        // The menu bar's repository commands (⌘O, ⌘D, ⇧⌘R, …) act on this.
+        .focusedSceneValue(\.selectedRepository, selectedRepository)
             .inspector(isPresented: inspectorBinding) {
                 RepoInspectorView(
                     repository: selectedRepository,
@@ -203,7 +225,21 @@ struct RepositoryLibraryView: View {
 
     private func grid(_ groups: [RepositoryGroup]) -> some View {
         let sections = sections(of: groups)
-        return ScrollView {
+        return ScrollViewReader { proxy in
+            gridScrollView(sections)
+                // Arrow keys move the selection, Return opens the board, Space toggles the inspector.
+                .focusable()
+                .focusEffectDisabled()
+                .focused($isGridFocused)
+                .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow, .return, .space, .escape]) { press in
+                    handleKey(press.key, in: sections, proxy: proxy)
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
+        }
+    }
+
+    private func gridScrollView(_ sections: [LibrarySection]) -> some View {
+        ScrollView {
             LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
                 ForEach(sections) { section in
                     Section {
@@ -224,7 +260,7 @@ struct RepositoryLibraryView: View {
                     }
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Self.gridPadding)
             .padding(.bottom, 20)
             .padding(.top, 4)
             // No hover tests and hover animations for every card and chip on each scroll step.
@@ -403,6 +439,52 @@ struct RepositoryLibraryView: View {
     private func select(_ repository: RepositoryModel) {
         selection = selection == repository.id ? nil : repository.id
         if selection != nil { showInspector = true }
+        // From here on the arrow keys move through the grid.
+        isGridFocused = true
+    }
+}
+
+// MARK: - Keyboard
+
+extension RepositoryLibraryView {
+    fileprivate func handleKey(
+        _ key: KeyEquivalent, in sections: [LibrarySection], proxy: ScrollViewProxy
+    ) -> KeyPress.Result {
+        switch key {
+        case .return:
+            guard let repository = selectedRepository else { return .ignored }
+            openBoard(for: repository)
+        case .space:
+            guard selectedRepository != nil else { return .ignored }
+            showInspector.toggle()
+        case .escape:
+            guard selection != nil else { return .ignored }
+            selection = nil
+        default:
+            guard let direction = GridNavigation.Direction(key) else { return .ignored }
+            // Groups are addressed by their id; the selection may be any clone of a group.
+            let current = sections.lazy.flatMap(\.groups).first { $0.contains(selection) }?.id
+            guard let target = GridNavigation.target(
+                direction, from: current, sections: sections.map { $0.groups.map(\.id) }, columns: columnCount
+            ), let group = sections.lazy.flatMap(\.groups).first(where: { $0.id == target })
+            else { return .handled }
+            selection = group.primary.id
+            withAnimation(CockpitTheme.Motion.fast) { proxy.scrollTo(target) }
+        }
+        return .handled
+    }
+}
+
+extension GridNavigation.Direction {
+    /// The direction of an arrow key; nil for any other key.
+    init?(_ key: KeyEquivalent) {
+        switch key {
+        case .upArrow: self = .up
+        case .downArrow: self = .down
+        case .leftArrow: self = .left
+        case .rightArrow: self = .right
+        default: return nil
+        }
     }
 }
 

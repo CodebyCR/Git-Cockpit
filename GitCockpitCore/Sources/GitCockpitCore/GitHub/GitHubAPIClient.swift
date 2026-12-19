@@ -193,6 +193,26 @@ public struct GitHubAPIClient: Sendable {
         return try Self.decoder.decode(GitHubIssue.self, from: data)
     }
 
+    /// All open issues of a repository, without pull requests (the issues API returns both).
+    public func openIssues(token: String, repository fullName: String) async throws -> [GitHubOpenIssue] {
+        var components = URLComponents(url: Self.issuesURL(fullName), resolvingAgainstBaseURL: false)!
+        components.queryItems = [
+            URLQueryItem(name: "state", value: "open"),
+            URLQueryItem(name: "per_page", value: "100"),
+            URLQueryItem(name: "sort", value: "created"),
+            URLQueryItem(name: "direction", value: "asc")
+        ]
+
+        var nextURL = components.url
+        var result: [GitHubOpenIssue] = []
+        while let url = nextURL {
+            let (data, response) = try await send("GET", url, token: token)
+            result += try Self.decoder.decode([GitHubOpenIssue].self, from: data).filter { !$0.isPullRequest }
+            nextURL = Self.nextPageURL(from: response)
+        }
+        return result
+    }
+
     public func issue(token: String, repository fullName: String, number: Int) async throws -> GitHubIssue {
         let (data, _) = try await send("GET", Self.issuesURL(fullName).appending(path: String(number)), token: token)
         return try Self.decoder.decode(GitHubIssue.self, from: data)

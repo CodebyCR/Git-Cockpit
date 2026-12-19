@@ -54,6 +54,8 @@ public struct RepositoryWrapper: Identifiable, Hashable, Codable, Sendable {
 }
 
 public enum CardStatus: String, CaseIterable, Codable, Sendable, Identifiable {
+    /// Open issues loaded from GitHub that nobody has sorted into the board yet.
+    case issues
     case backlog
     case todo
     case inProgress = "in_progress"
@@ -63,6 +65,7 @@ public enum CardStatus: String, CaseIterable, Codable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
+        case .issues: "GitHub Issues"
         case .backlog: "Backlog"
         case .todo: "To Do"
         case .inProgress: "In Progress"

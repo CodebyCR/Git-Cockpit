@@ -21,6 +21,24 @@ struct CockpitWatcherTests {
         #expect(event(.created(URL(fileURLWithPath: "/Code/repo/Sources/main.swift"))) == nil)
     }
 
+    @Test(".git folders in dependency checkouts and hidden folders don't trigger a rescan")
+    func dependencyCheckoutsAreIgnored() {
+        func event(_ path: String) -> CockpitWatcher.Event? {
+            CockpitWatcher.event(
+                for: .created(URL(fileURLWithPath: path)), databaseFolder: nil, databaseName: "cockpit.sqlite",
+                locations: ["/Users/test/Library/Code"]
+            )
+        }
+
+        // "Library" is in the location itself and must not count.
+        #expect(event("/Users/test/Library/Code/app/.git") == .repositories)
+        #expect(event("/Users/test/Library/Code/Swift/app/.git") == .repositories)
+        #expect(event("/Users/test/Library/Code/app/.build/checkouts/dep/.git") == nil)
+        #expect(event("/Users/test/Library/Code/web/node_modules/pkg/.git") == nil)
+        #expect(event("/Users/test/Library/Code/app/.swiftpm/x/.git") == nil)
+        #expect(event("/Users/test/Library/Code/App-abcdefghijklmnopqrstuvwxyzab/SourcePackages/a/.git") == nil)
+    }
+
     @Test("A new clone in a location and a database write arrive as events", .timeLimit(.minutes(1)))
     func liveEvents() async throws {
         let root = URL(fileURLWithPath: CockpitStore.canonicalPath(FileManager.default.temporaryDirectory.path))

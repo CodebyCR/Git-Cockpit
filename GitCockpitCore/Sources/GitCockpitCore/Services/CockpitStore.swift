@@ -432,6 +432,33 @@ public final class CockpitStore: @unchecked Sendable {
         try database.run("UPDATE card SET issue_state = ? WHERE id = ?;", [state.rawValue, cardID])
     }
 
+    /// Adds open GitHub issues as cards in the "GitHub Issues" column, linked to their issue.
+    /// Issues that already have a card in this project (in any column) are skipped.
+    /// - Returns: The new cards, in the order of `issues`.
+    @discardableResult
+    public func importIssues(_ issues: [GitHubOpenIssue], repositoryID: Int64) throws -> [Card] {
+        guard try repository(id: repositoryID) != nil else { throw CockpitError.notFound("project #\(repositoryID)") }
+        return try database.transaction {
+            var known = Set(try database.query(
+                "SELECT issue_number FROM card WHERE repository_id = ? AND issue_number IS NOT NULL;", [repositoryID]
+            ).compactMap { $0.int64("issue_number").map(Int.init) })
+
+            var imported: [Card] = []
+            for issue in issues where !issue.isPullRequest && !known.contains(issue.number) {
+                let title = issue.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                let card = try addCard(
+                    repositoryID: repositoryID,
+                    title: title.isEmpty ? "#\(issue.number)" : title,
+                    body: issue.body ?? "",
+                    status: .issues
+                )
+                imported.append(try linkIssue(cardID: card.id, number: issue.number, url: issue.htmlURL, state: issue.state))
+                known.insert(issue.number)
+            }
+            return imported
+        }
+    }
+
     public func cardsWithIssues(repositoryID: Int64? = nil) throws -> [Card] {
         if let repositoryID {
             return try database.query(
