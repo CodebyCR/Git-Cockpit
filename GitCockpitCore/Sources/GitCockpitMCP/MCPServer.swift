@@ -64,8 +64,9 @@ public final class MCPServer: Sendable {
 
     static let instructions = """
     Git Cockpit manages the user's git repositories as projects. Each project has free-form notes \
-    and a kanban board (columns: backlog, todo, in_progress, done). Cards can be turned into GitHub \
-    issues; moving a linked card to "done" closes the issue. Reference projects by id, owner/repo, \
+    and a kanban board (columns: issues, backlog, todo, in_progress, done). Cards can be turned into GitHub \
+    issues; moving a linked card to "done" closes the issue. import_issues loads a project's open GitHub \
+    issues into the "issues" column, from where they are sorted into the board. Reference projects by id, owner/repo, \
     local path or name (use list_projects first).
 
     Agents column: every board also has a column for agents. When you start working on a project, \
@@ -213,6 +214,11 @@ public final class MCPServer: Sendable {
             let projectID = try arguments.string("project").map { try store.findRepository($0).id }
             let changed = try await issues.syncIssueStates(repositoryID: projectID)
             return changed.isEmpty ? "All cards are in sync with their GitHub issues." : try encode(changed)
+
+        case "import_issues":
+            let project = try store.findRepository(try arguments.requiredString("project"))
+            let imported = try await issues.importOpenIssues(repositoryID: project.id)
+            return imported.isEmpty ? "No new open issues: every open issue already has a card." : try encode(imported)
 
         case "search":
             let results = try store.search(try arguments.requiredString("query"))
@@ -666,6 +672,16 @@ extension MCPServer {
             description: "Fetches the state of linked GitHub issues and moves cards: closed issues go to 'done', reopened issues back to 'todo'.",
             properties: ["project": projectProperty],
             required: []
+        ),
+        Tool(
+            name: "import_issues",
+            title: "Import open GitHub issues",
+            description: """
+                Loads the open issues of the project's GitHub repository (no pull requests) as cards into the \
+                'issues' column, linked to their issue. Issues that already have a card are skipped.
+                """,
+            properties: ["project": projectProperty],
+            required: ["project"]
         ),
         Tool(
             name: "search",

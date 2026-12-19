@@ -83,14 +83,57 @@ enum Schema {
         );
 
         CREATE INDEX agent_entry_project ON agent_entry (repository_id, updated_at);
+        """,
+        // v3: the "GitHub Issues" column (status 'issues') for open issues loaded from GitHub.
+        // SQLite cannot change a CHECK constraint, so the table is rebuilt (see `rebuildsTables`).
+        """
+        CREATE TABLE card_new (
+            id             INTEGER PRIMARY KEY,
+            repository_id  INTEGER NOT NULL REFERENCES repository_wrapper(id) ON DELETE CASCADE,
+            title          TEXT NOT NULL,
+            body           TEXT NOT NULL DEFAULT '',
+            status         TEXT NOT NULL CHECK (status IN ('issues', 'backlog', 'todo', 'in_progress', 'done')),
+            position       REAL NOT NULL,
+            issue_number   INTEGER,
+            issue_url      TEXT,
+            issue_state    TEXT CHECK (issue_state IN ('open', 'closed')),
+            created_at     REAL NOT NULL,
+            updated_at     REAL NOT NULL
+        );
+
+        INSERT INTO card_new (
+            id, repository_id, title, body, status, position, issue_number, issue_url, issue_state,
+            created_at, updated_at
+        )
+        SELECT id, repository_id, title, body, status, position, issue_number, issue_url, issue_state,
+               created_at, updated_at
+        FROM card;
+
+        DROP TABLE card;
+        ALTER TABLE card_new RENAME TO card;
+        CREATE INDEX card_board ON card (repository_id, status, position);
         """
     ]
+
+    /// Migrations (by index) that rebuild a table other tables point at. They run with foreign keys off,
+    /// the procedure SQLite documents: otherwise `DROP TABLE card` would clear `agent_entry.card_id`.
+    static let rebuildsTables: Set<Int> = [2]
 
     static func migrate(_ database: SQLiteDatabase) throws {
         let current = try database.userVersion
         for (index, sql) in migrations.enumerated() where index >= current {
+            let rebuild = rebuildsTables.contains(index)
+            // Only takes effect outside a transaction.
+            if rebuild { try database.execute("PRAGMA foreign_keys = OFF;") }
+            defer { if rebuild { try? database.execute("PRAGMA foreign_keys = ON;") } }
+
             try database.transaction {
+                // Another process (app, CLI, MCP server) may have migrated in the meantime.
+                guard try database.userVersion == index else { return }
                 try database.execute(sql)
+                if rebuild, !(try database.query("PRAGMA foreign_key_check;").isEmpty) {
+                    throw SQLiteError.migration("Migration \(index + 1) left broken foreign keys.")
+                }
                 try database.execute("PRAGMA user_version = \(index + 1);")
             }
         }

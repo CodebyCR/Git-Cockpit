@@ -8,6 +8,7 @@
 
 public enum GridNavigation {
     public enum Direction: Sendable {
+        // swiftlint:disable:next identifier_name
         case up, down, left, right
     }
 

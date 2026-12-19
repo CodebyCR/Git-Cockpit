@@ -12,12 +12,14 @@ public enum SQLiteError: LocalizedError {
     case open(String)
     case prepare(String, sql: String)
     case step(String, sql: String)
+    case migration(String)
 
     public var errorDescription: String? {
         switch self {
         case .open(let message): "SQLite open failed: \(message)"
         case .prepare(let message, let sql): "SQLite prepare failed: \(message) (\(sql))"
         case .step(let message, let sql): "SQLite step failed: \(message) (\(sql))"
+        case .migration(let message): "Database migration failed: \(message)"
         }
     }
 }

@@ -192,6 +192,7 @@ struct IssueBadge: View {
 extension CardStatus {
     var tint: Color {
         switch self {
+        case .issues: .purple
         case .backlog: .gray
         case .todo: .blue
         case .inProgress: .orange

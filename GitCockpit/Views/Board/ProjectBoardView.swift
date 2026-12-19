@@ -22,6 +22,7 @@ struct ProjectDetailView: View {
     @State private var editingCard: CardEditRequest?
     @State private var viewingEntry: AgentEntry?
     @State private var isSyncing = false
+    @State private var isImportingIssues = false
     @State private var errorMessage: String?
 
     @AppStorage(BoardSettings.openEditorAfterAddKey)
@@ -94,7 +95,7 @@ struct ProjectDetailView: View {
         GeometryReader { proxy in
             // Columns share the window width and only scroll once they would get narrower than 240 pt.
             // The agents column comes after the card columns.
-            let statuses = CardStatus.allCases
+            let statuses = visibleStatuses
             let columnCount = statuses.count + 1
             let spacing: CGFloat = 12
             let available = proxy.size.width - 32 - spacing * CGFloat(columnCount - 1)
@@ -109,6 +110,8 @@ struct ProjectDetailView: View {
                             width: columnWidth,
                             selectedCardID: selectedCardID,
                             addField: $addField,
+                            isLoadingIssues: isImportingIssues,
+                            onLoadIssues: { Task { await importIssues() } },
                             onAdd: { title in addCard(title, status: status) },
                             onDrop: { cardID, targetID in move(cardID, to: status, before: targetID) },
                             onOpen: { card in
@@ -288,6 +291,26 @@ struct ProjectDetailView: View {
 // MARK: - Keyboard and menu commands
 
 extension ProjectDetailView {
+    /// The "GitHub Issues" column: for projects on GitHub, and wherever it still holds cards.
+    var visibleStatuses: [CardStatus] {
+        let showsIssues = wrapper?.githubFullName != nil || cards.contains { $0.status == .issues }
+        return CardStatus.allCases.filter { $0 != .issues || showsIssues }
+    }
+
+    /// Loads the open GitHub issues that have no card yet into the "GitHub Issues" column.
+    func importIssues() async {
+        guard wrapper?.githubFullName != nil, !isImportingIssues else { return }
+        isImportingIssues = true
+        defer { isImportingIssues = false }
+        do {
+            try await dataStore.issues.importOpenIssues(repositoryID: repositoryID)
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        dataStore.reload()
+    }
+
     fileprivate func editor(_ request: CardEditRequest) -> some View {
         CardEditorView(
             card: request.card, wrapper: wrapper, focusesDescription: request.focusesDescription
@@ -308,7 +331,7 @@ extension ProjectDetailView {
             selectedCardID = nil
         default:
             guard let direction = GridNavigation.Direction(key) else { return .ignored }
-            let columns = CardStatus.allCases.map { status in cards.filter { $0.status == status }.map(\.id) }
+            let columns = visibleStatuses.map { status in cards.filter { $0.status == status }.map(\.id) }
             if let target = GridNavigation.target(direction, from: selectedCardID, columns: columns) {
                 selectedCardID = target
             }
@@ -325,14 +348,15 @@ extension ProjectDetailView {
             },
             moveSelectedCard: selected.map { card in
                 { step in
-                    let statuses = CardStatus.allCases
+                    let statuses = visibleStatuses
                     guard let index = statuses.firstIndex(of: card.status),
                           statuses.indices.contains(index + step)
                     else { return }
                     move(card.id, to: statuses[index + step], before: nil)
                 }
             },
-            syncIssues: wrapper.githubFullName == nil ? nil : { Task { await syncIssues(silently: false) } }
+            syncIssues: wrapper.githubFullName == nil ? nil : { Task { await syncIssues(silently: false) } },
+            loadIssues: wrapper.githubFullName == nil ? nil : { Task { await importIssues() } }
         )
     }
 
@@ -358,6 +382,9 @@ private struct BoardColumnView: View {
     var width: CGFloat = 260
     var selectedCardID: Int64?
     var addField: FocusState<CardStatus?>.Binding
+    var isLoadingIssues = false
+    /// Only used by the "GitHub Issues" column.
+    var onLoadIssues: () -> Void = {}
     let onAdd: (String) -> Void
     /// Dropped card id and the card it was dropped onto (nil = end of column).
     let onDrop: (Int64, Int64?) -> Void
@@ -380,6 +407,9 @@ private struct BoardColumnView: View {
                     .padding(.vertical, 2)
                     .background(.quaternary, in: Capsule())
                 Spacer()
+                if status == .issues {
+                    loadIssuesButton
+                }
             }
 
             ScrollViewReader { proxy in
@@ -398,7 +428,14 @@ private struct BoardColumnView: View {
                                 }
                         }
 
-                        if cards.isEmpty {
+                        if cards.isEmpty, status == .issues {
+                            Text("Load the open issues of the GitHub repository and sort them into the board.")
+                                .font(.callout)
+                                .foregroundStyle(.tertiary)
+                                .multilineTextAlignment(.center)
+                                .frame(maxWidth: .infinity, minHeight: 60)
+                                .padding(.horizontal, 8)
+                        } else if cards.isEmpty {
                             Text("Drop cards here")
                                 .font(.callout)
                                 .foregroundStyle(.tertiary)
@@ -419,18 +456,10 @@ private struct BoardColumnView: View {
                 }
             }
 
-            TextField("Add card…", text: $newTitle)
-                .focused(addField, equals: status)
-                .textFieldStyle(.plain)
-                .padding(.horizontal, 12)
-                .frame(height: CockpitTheme.Metrics.controlHeight)
-                .background(Color.primary.opacity(0.06), in: Capsule())
-                .onSubmit {
-                    let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !title.isEmpty else { return }
-                    onAdd(title)
-                    newTitle = ""
-                }
+            // Cards of the issues column come from GitHub; new ones are added in the other columns.
+            if status != .issues {
+                addCardField
+            }
         }
         .padding(10)
         .frame(width: width)
@@ -449,6 +478,35 @@ private struct BoardColumnView: View {
             onDrop(id, nil)
             return true
         } isTargeted: { isTargeted = $0 }
+    }
+
+    private var loadIssuesButton: some View {
+        Button(action: onLoadIssues) {
+            if isLoadingIssues {
+                ProgressView().controlSize(.small)
+            } else {
+                Label("Load Issues", systemImage: "arrow.down.circle")
+                    .labelStyle(.iconOnly)
+            }
+        }
+        .buttonStyle(.borderless)
+        .disabled(isLoadingIssues)
+        .help("Load the open GitHub issues that have no card yet (⌥⌘L)")
+    }
+
+    private var addCardField: some View {
+        TextField("Add card…", text: $newTitle)
+            .focused(addField, equals: status)
+            .textFieldStyle(.plain)
+            .padding(.horizontal, 12)
+            .frame(height: CockpitTheme.Metrics.controlHeight)
+            .background(Color.primary.opacity(0.06), in: Capsule())
+            .onSubmit {
+                let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !title.isEmpty else { return }
+                onAdd(title)
+                newTitle = ""
+            }
     }
 }
 

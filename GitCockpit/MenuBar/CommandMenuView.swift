@@ -25,6 +25,8 @@ struct BoardCommands {
     var moveSelectedCard: ((Int) -> Void)?
     /// Fetches the state of linked GitHub issues; nil if the project is not on GitHub.
     var syncIssues: (() -> Void)?
+    /// Loads open GitHub issues into the "GitHub Issues" column; nil if the project is not on GitHub.
+    var loadIssues: (() -> Void)?
 }
 
 // MARK: - Menus
@@ -114,6 +116,9 @@ struct CommandMenuView: Commands {
 
             Divider()
 
+            Button("Load GitHub Issues") { board?.loadIssues?() }
+                .keyboardShortcut("l", modifiers: [.command, .option])
+                .disabled(board?.loadIssues == nil)
             Button("Sync Issues") { board?.syncIssues?() }
                 .keyboardShortcut("s", modifiers: [.command, .option])
                 .disabled(board?.syncIssues == nil)
