@@ -102,7 +102,16 @@ struct RepositoryLibraryView: View {
                     groups: groups
                 )
             }
-            .sorted { ($0.title ?? "").localizedStandardCompare($1.title ?? "") == .orderedAscending }
+            // Two locations can share a name (~/Code and /Volumes/Code). Without the path as a tie-breaker
+            // their order came from the dictionary and changed on every render: the sections swapped
+            // places ("flickered") whenever the store changed.
+            .sorted { lhs, rhs in
+                switch (lhs.title ?? "").localizedStandardCompare(rhs.title ?? "") {
+                case .orderedAscending: true
+                case .orderedDescending: false
+                case .orderedSame: lhs.id < rhs.id
+                }
+            }
     }
 
     private var selectedRepository: RepositoryModel? {

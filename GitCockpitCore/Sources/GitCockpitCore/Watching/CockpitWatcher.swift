@@ -24,6 +24,8 @@ public actor CockpitWatcher {
     private var watched: [String: (hotfolder: Hotfolder, task: Task<Void, Never>)] = [:]
     private var databaseFolder: String?
     private var databaseName = "cockpit.sqlite"
+    /// Canonical location paths: a `.git` only counts if it is not inside a dependency folder below one.
+    private var locations: [String] = []
     private var isConfigured = false
 
     public init() {
@@ -53,6 +55,7 @@ public actor CockpitWatcher {
 
         databaseFolder = database.map { CockpitStore.canonicalPath($0.deletingLastPathComponent().path) }
         databaseName = database?.lastPathComponent ?? databaseName
+        self.locations = locations.map(CockpitStore.canonicalPath)
         let wanted = Set(([databaseFolder].compactMap { $0 } + locations.map(CockpitStore.canonicalPath))
             .filter { FileManager.default.fileExists(atPath: $0) })
 
@@ -92,13 +95,17 @@ public actor CockpitWatcher {
     // MARK: Classification
 
     private func handle(_ change: Change) {
-        if let event = Self.event(for: change, databaseFolder: databaseFolder, databaseName: databaseName) {
+        if let event = Self.event(
+            for: change, databaseFolder: databaseFolder, databaseName: databaseName, locations: locations
+        ) {
             continuation.yield(event)
         }
     }
 
     /// `databaseName` also matches its `-wal` and `-shm` companions.
-    static func event(for change: Change, databaseFolder: String?, databaseName: String) -> Event? {
+    static func event(
+        for change: Change, databaseFolder: String?, databaseName: String, locations: [String] = []
+    ) -> Event? {
         let url: URL
         switch change {
         case .created(let changed), .modified(let changed), .deleted(let changed): url = changed
@@ -110,8 +117,23 @@ public actor CockpitWatcher {
         // Only the repository root matters: a new or removed `.git`, not every file inside it.
         if url.lastPathComponent == ".git" {
             if case .modified = change { return nil }
-            return .repositories
+            return isIgnoredRepository(url.deletingLastPathComponent().path, locations: locations) ? nil : .repositories
         }
         return nil
+    }
+
+    /// True for a `.git` the scanner would never find: below a hidden folder, build output or a dependency
+    /// checkout (`.build/checkouts/…`, `node_modules`, DerivedData). Package builds create and remove these
+    /// all the time, and every one of them used to trigger a full rescan.
+    static func isIgnoredRepository(_ path: String, locations: [String]) -> Bool {
+        let root = locations
+            .filter { path == $0 || path.hasPrefix($0.hasSuffix("/") ? $0 : $0 + "/") }
+            .max { $0.count < $1.count }
+        let relative = root.map { String(path.dropFirst($0.count)) } ?? path
+        return relative.split(separator: "/").contains { component in
+            component.hasPrefix(".")
+                || RepositoryScanner.skippedFolderNames.contains(String(component))
+                || RepositoryScanner.isDerivedDataFolderName(String(component))
+        }
     }
 }
