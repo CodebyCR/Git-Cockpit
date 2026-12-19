@@ -6,17 +6,11 @@
 //
 
 import Foundation
+import GitCockpitCore
 
 nonisolated extension FileManager {
     func isExistingDirectory(_ path: consuming String) -> Bool {
-        var isDirectory: ObjCBool = false
-        let saferPath = path.replacingOccurrences(of: "%20", with: " ")
-
-        if fileExists(atPath: consume saferPath, isDirectory: &isDirectory) {
-            return isDirectory.boolValue
-        }
-
-        return false
+        directoryExists(atPath: path.replacingOccurrences(of: "%20", with: " "))
     }
 
     func filterOnFolders(from filePaths: consuming [String]) -> [String] {

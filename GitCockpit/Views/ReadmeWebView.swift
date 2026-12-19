@@ -183,7 +183,8 @@ final class RepositoryAssetHandler: NSObject, WKURLSchemeHandler {
 final class PassthroughWebView: WKWebView {
     override func scrollWheel(with event: NSEvent) {
         if abs(event.scrollingDeltaY) >= abs(event.scrollingDeltaX) {
-            nextResponder?.scrollWheel(with: event)
+            // `nextResponder` is `unowned(unsafe)` in AppKit; the responder chain outlives this event.
+            unsafe nextResponder?.scrollWheel(with: event)
         } else {
             super.scrollWheel(with: event)
         }

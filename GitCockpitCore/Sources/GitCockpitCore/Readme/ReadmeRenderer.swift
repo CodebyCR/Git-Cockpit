@@ -20,23 +20,23 @@ public enum ReadmeRenderer {
     public static func html(fromMarkdown markdown: String) -> String {
         cmark_gfm_core_extensions_ensure_registered()
         let options = CMARK_OPT_UNSAFE | CMARK_OPT_FOOTNOTES
-        guard let parser = cmark_parser_new(options) else { return "" }
-        defer { cmark_parser_free(parser) }
+        guard let parser = unsafe cmark_parser_new(options) else { return "" }
+        defer { unsafe cmark_parser_free(parser) }
 
         for name in ["table", "strikethrough", "autolink", "tagfilter", "tasklist"] {
-            if let extensionPointer = cmark_find_syntax_extension(name) {
-                cmark_parser_attach_syntax_extension(parser, extensionPointer)
+            if let extensionPointer = unsafe cmark_find_syntax_extension(name) {
+                unsafe cmark_parser_attach_syntax_extension(parser, extensionPointer)
             }
         }
-        cmark_parser_feed(parser, markdown, markdown.utf8.count)
-        guard let document = cmark_parser_finish(parser) else { return "" }
-        defer { cmark_node_free(document) }
+        unsafe cmark_parser_feed(parser, markdown, markdown.utf8.count)
+        guard let document = unsafe cmark_parser_finish(parser) else { return "" }
+        defer { unsafe cmark_node_free(document) }
 
-        guard let rendered = cmark_render_html(document, options, cmark_parser_get_syntax_extensions(parser)) else {
+        guard let rendered = unsafe cmark_render_html(document, options, cmark_parser_get_syntax_extensions(parser)) else {
             return ""
         }
-        defer { free(rendered) }
-        return String(cString: rendered)
+        defer { unsafe free(rendered) }
+        return unsafe String(cString: rendered)
     }
 
     /// A complete page for a WKWebView. Only the inline scripts carrying this page's nonce may run,

@@ -25,6 +25,21 @@ struct LocalRepositoryTests {
         return url.path
     }
 
+    @Test func directoryExistsFollowsSymlinksLikeFileExists() throws {
+        let fileManager = FileManager.default
+        let folder = root.appending(path: "folder")
+        let file = root.appending(path: "file.txt")
+        let link = root.appending(path: "link-to-folder")
+        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "x".write(to: file, atomically: true, encoding: .utf8)
+        try fileManager.createSymbolicLink(at: link, withDestinationURL: folder)
+
+        #expect(fileManager.directoryExists(atPath: folder.path))
+        #expect(fileManager.directoryExists(atPath: link.path))
+        #expect(!fileManager.directoryExists(atPath: file.path))
+        #expect(!fileManager.directoryExists(atPath: root.appending(path: "missing").path))
+    }
+
     @Test(arguments: [
         ("https://github.com/Owner/Repo.git", "github.com/owner/repo"),
         ("git@github.com:owner/repo.git", "github.com/owner/repo"),

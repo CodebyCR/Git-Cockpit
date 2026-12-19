@@ -38,8 +38,7 @@ extension CockpitStore {
         guard fileManager.fileExists(atPath: URL(fileURLWithPath: source).appending(path: ".git").path) else {
             throw CockpitError.invalidInput("'\(source)' is not a git repository.")
         }
-        var isDirectory: ObjCBool = false
-        guard fileManager.fileExists(atPath: destinationFolder, isDirectory: &isDirectory), isDirectory.boolValue else {
+        guard fileManager.directoryExists(atPath: destinationFolder) else {
             throw CockpitError.invalidInput("'\(destinationFolder)' is not a folder.")
         }
         guard !Self.path(destinationFolder, isInside: source) else {

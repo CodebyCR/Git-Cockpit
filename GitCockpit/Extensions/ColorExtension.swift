@@ -26,7 +26,10 @@ nonisolated extension Color {
 
     func toHex() -> String {
         let (red, green, blue) = getRGB()
-        return String(format: "#%02X%02X%02X", Int(red * 255), Int(green * 255), Int(blue * 255))
+        return "#" + [red, green, blue].map { component in
+            let byte = String(min(max(Int(component * 255), 0), 255), radix: 16, uppercase: true)
+            return byte.count == 1 ? "0" + byte : byte
+        }.joined()
     }
 
     static func fromHex(_ hex: consuming String) -> Color {
@@ -37,8 +40,9 @@ nonisolated extension Color {
         if hex.count != 6 {
             return Color.white
         }
-        var rgb: UInt64 = 0
-        Scanner(string: hex).scanHexInt64(&rgb)
+        guard let rgb = UInt64(hex, radix: 16) else {
+            return Color.white
+        }
         return Color(
             red: Double((rgb & 0xFF0000) >> 16) / 255.0,
             green: Double((rgb & 0x00FF00) >> 8) / 255.0,

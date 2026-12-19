@@ -4,7 +4,7 @@ import PackageDescription
 /// Warnings fail the build, like in the app target. Swift 6 language mode already checks
 /// concurrency strictly (complete). The package stays nonisolated by default: it is a library
 /// shared by the app, the CLI and the MCP server, and does its work off the main actor.
-let strictSettings: [SwiftSetting] = [.treatAllWarnings(as: .error)]
+let strictSettings: [SwiftSetting] = [.treatAllWarnings(as: .error), .strictMemorySafety()]
 
 let package = Package(
     name: "GitCockpitCore",

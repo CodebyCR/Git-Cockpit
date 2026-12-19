@@ -83,8 +83,11 @@ public struct SQLiteRow {
     }
 }
 
-private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+private let sqliteTransient = unsafe unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
+/// The raw SQLite handles never leave this class: every statement is prepared, stepped and finalized
+/// inside one locked call, so callers only see Swift values.
+@safe
 public final class SQLiteDatabase: @unchecked Sendable {
     private var handle: OpaquePointer?
     private let lock = NSRecursiveLock()
@@ -96,13 +99,13 @@ public final class SQLiteDatabase: @unchecked Sendable {
     public init(path: String) throws {
         self.path = path
         let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
-        guard sqlite3_open_v2(path, &handle, flags, nil) == SQLITE_OK else {
-            let message = handle.map { String(cString: sqlite3_errmsg($0)) } ?? "unknown error"
-            sqlite3_close(handle)
+        guard unsafe sqlite3_open_v2(path, &handle, flags, nil) == SQLITE_OK else {
+            let message = unsafe handle.map { unsafe String(cString: sqlite3_errmsg($0)) } ?? "unknown error"
+            unsafe sqlite3_close(handle)
             throw SQLiteError.open(message)
         }
 
-        sqlite3_busy_timeout(handle, 5_000)
+        unsafe sqlite3_busy_timeout(handle, 5_000)
         registerSearchKeyFunction()
         try execute("PRAGMA foreign_keys = ON;")
         if path != ":memory:" {
@@ -112,18 +115,18 @@ public final class SQLiteDatabase: @unchecked Sendable {
     }
 
     deinit {
-        sqlite3_close(handle)
+        unsafe sqlite3_close(handle)
     }
 
     /// `search_key(text)` in SQL: `SearchKey.make`, so queries can match "Git Cockpit" against "Git-Cockpit".
     private func registerSearchKeyFunction() {
-        sqlite3_create_function_v2(handle, "search_key", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nil, { context, _, arguments in
-            guard let value = arguments?[0], sqlite3_value_type(value) != SQLITE_NULL,
-                  let text = sqlite3_value_text(value) else {
-                sqlite3_result_null(context)
+        unsafe sqlite3_create_function_v2(handle, "search_key", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nil, { context, _, arguments in
+            guard let value = unsafe arguments?[0], unsafe sqlite3_value_type(value) != SQLITE_NULL,
+                  let text = unsafe sqlite3_value_text(value) else {
+                unsafe sqlite3_result_null(context)
                 return
             }
-            sqlite3_result_text(context, SearchKey.make(String(cString: text)), -1, sqliteTransient)
+            unsafe sqlite3_result_text(context, SearchKey.make(String(cString: text)), -1, sqliteTransient)
         }, nil, nil, nil)
     }
 
@@ -133,9 +136,9 @@ public final class SQLiteDatabase: @unchecked Sendable {
     public func execute(_ sql: String) throws {
         try locked {
             var error: UnsafeMutablePointer<CChar>?
-            guard sqlite3_exec(handle, sql, nil, nil, &error) == SQLITE_OK else {
-                let message = error.map { String(cString: $0) } ?? errorMessage
-                sqlite3_free(error)
+            guard unsafe sqlite3_exec(handle, sql, nil, nil, &error) == SQLITE_OK else {
+                let message = unsafe error.map { unsafe String(cString: $0) } ?? errorMessage
+                unsafe sqlite3_free(error)
                 throw SQLiteError.step(message, sql: sql)
             }
         }
@@ -145,32 +148,32 @@ public final class SQLiteDatabase: @unchecked Sendable {
     @discardableResult
     public func run(_ sql: String, _ arguments: [any SQLiteConvertible] = []) throws -> Int {
         try locked {
-            let statement = try prepare(sql, arguments)
-            defer { sqlite3_finalize(statement) }
+            let statement = unsafe try prepare(sql, arguments)
+            defer { unsafe sqlite3_finalize(statement) }
 
-            let result = sqlite3_step(statement)
+            let result = unsafe sqlite3_step(statement)
             guard result == SQLITE_DONE || result == SQLITE_ROW else {
                 throw SQLiteError.step(errorMessage, sql: sql)
             }
-            return Int(sqlite3_changes(handle))
+            return Int(unsafe sqlite3_changes(handle))
         }
     }
 
     public func query(_ sql: String, _ arguments: [any SQLiteConvertible] = []) throws -> [SQLiteRow] {
         try locked {
-            let statement = try prepare(sql, arguments)
-            defer { sqlite3_finalize(statement) }
+            let statement = unsafe try prepare(sql, arguments)
+            defer { unsafe sqlite3_finalize(statement) }
 
             var rows: [SQLiteRow] = []
             while true {
-                let result = sqlite3_step(statement)
+                let result = unsafe sqlite3_step(statement)
                 if result == SQLITE_DONE { break }
                 guard result == SQLITE_ROW else { throw SQLiteError.step(errorMessage, sql: sql) }
 
                 var values: [String: SQLiteValue] = [:]
-                for index in 0..<sqlite3_column_count(statement) {
-                    let name = String(cString: sqlite3_column_name(statement, index))
-                    values[name] = column(statement, index)
+                for index in unsafe 0..<sqlite3_column_count(statement) {
+                    let name = unsafe String(cString: sqlite3_column_name(statement, index))
+                    values[name] = unsafe column(statement, index)
                 }
                 rows.append(SQLiteRow(values: values))
             }
@@ -181,7 +184,7 @@ public final class SQLiteDatabase: @unchecked Sendable {
     /// Row id of the last insert on this connection. Only meaningful while the lock is held across
     /// the insert, i.e. inside `transaction`; elsewhere use `insert(_:_:)`.
     public var lastInsertRowID: Int64 {
-        locked { sqlite3_last_insert_rowid(handle) }
+        locked { unsafe sqlite3_last_insert_rowid(handle) }
     }
 
     /// Executes an INSERT and returns the new row id. Both happen under the lock, so an insert
@@ -190,7 +193,7 @@ public final class SQLiteDatabase: @unchecked Sendable {
     public func insert(_ sql: String, _ arguments: [any SQLiteConvertible] = []) throws -> Int64 {
         try locked {
             try run(sql, arguments)
-            return sqlite3_last_insert_rowid(handle)
+            return unsafe sqlite3_last_insert_rowid(handle)
         }
     }
 
@@ -245,7 +248,7 @@ public final class SQLiteDatabase: @unchecked Sendable {
     // MARK: Private
 
     private var errorMessage: String {
-        String(cString: sqlite3_errmsg(handle))
+        unsafe String(cString: sqlite3_errmsg(handle))
     }
 
     private func locked<T>(_ body: () throws -> T) rethrows -> T {
@@ -256,28 +259,28 @@ public final class SQLiteDatabase: @unchecked Sendable {
 
     private func prepare(_ sql: String, _ arguments: [any SQLiteConvertible]) throws -> OpaquePointer? {
         var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK else {
+        guard unsafe sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK else {
             throw SQLiteError.prepare(errorMessage, sql: sql)
         }
 
         for (offset, argument) in arguments.enumerated() {
             let index = Int32(offset + 1)
             switch argument.sqliteValue {
-            case .null: sqlite3_bind_null(statement, index)
-            case .integer(let value): sqlite3_bind_int64(statement, index, value)
-            case .real(let value): sqlite3_bind_double(statement, index, value)
-            case .text(let value): sqlite3_bind_text(statement, index, value, -1, sqliteTransient)
+            case .null: unsafe sqlite3_bind_null(statement, index)
+            case .integer(let value): unsafe sqlite3_bind_int64(statement, index, value)
+            case .real(let value): unsafe sqlite3_bind_double(statement, index, value)
+            case .text(let value): unsafe sqlite3_bind_text(statement, index, value, -1, sqliteTransient)
             }
         }
-        return statement
+        return unsafe statement
     }
 
     private func column(_ statement: OpaquePointer?, _ index: Int32) -> SQLiteValue {
-        switch sqlite3_column_type(statement, index) {
-        case SQLITE_INTEGER: .integer(sqlite3_column_int64(statement, index))
-        case SQLITE_FLOAT: .real(sqlite3_column_double(statement, index))
+        switch unsafe sqlite3_column_type(statement, index) {
+        case SQLITE_INTEGER: .integer(unsafe sqlite3_column_int64(statement, index))
+        case SQLITE_FLOAT: .real(unsafe sqlite3_column_double(statement, index))
         case SQLITE_NULL: .null
-        default: sqlite3_column_text(statement, index).map { .text(String(cString: $0)) } ?? .null
+        default: unsafe sqlite3_column_text(statement, index).map { .text(unsafe String(cString: $0)) } ?? .null
         }
     }
 }
