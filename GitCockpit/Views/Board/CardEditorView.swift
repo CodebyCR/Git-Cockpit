@@ -9,6 +9,8 @@ import SwiftUI
 struct CardEditorView: View {
     let card: Card
     let wrapper: RepositoryWrapper?
+    /// Puts the cursor into the description instead of the title (right after creating a card).
+    var focusesDescription = false
     /// Called after saving; passes an error message if something went wrong.
     let onFinish: (String?) -> Void
 
@@ -27,10 +29,19 @@ struct CardEditorView: View {
     @State private var labels = ""
     @State private var isWorking = false
     @State private var errorMessage: String?
+    @FocusState private var focusedField: Field?
 
-    init(card: Card, wrapper: RepositoryWrapper?, onFinish: @escaping (String?) -> Void) {
+    private enum Field: Hashable { case title, description }
+
+    init(
+        card: Card,
+        wrapper: RepositoryWrapper?,
+        focusesDescription: Bool = false,
+        onFinish: @escaping (String?) -> Void
+    ) {
         self.card = card
         self.wrapper = wrapper
+        self.focusesDescription = focusesDescription
         self.onFinish = onFinish
         _title = State(initialValue: card.title)
         _bodyText = State(initialValue: card.body)
@@ -46,6 +57,7 @@ struct CardEditorView: View {
             TextField("Title", text: $title)
                 .font(.title3)
                 .textFieldStyle(.roundedBorder)
+                .focused($focusedField, equals: .title)
 
             Picker("Column", selection: $status) {
                 ForEach(CardStatus.allCases) { Text(LocalizedStringKey($0.title)).tag($0) }
@@ -59,6 +71,7 @@ struct CardEditorView: View {
                 .font(.body.monospaced())
                 .frame(minHeight: 180)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(.separator))
+                .focused($focusedField, equals: .description)
 
             issueSection
 
@@ -80,6 +93,11 @@ struct CardEditorView: View {
         .padding(20)
         .frame(width: 520)
         .disabled(isWorking)
+        .task {
+            // Setting the focus in the same pass as the sheet appears is ignored; wait one turn.
+            await Task.yield()
+            focusedField = focusesDescription ? .description : .title
+        }
     }
 
     @ViewBuilder
