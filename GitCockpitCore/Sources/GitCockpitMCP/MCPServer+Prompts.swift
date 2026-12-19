@@ -9,10 +9,11 @@
 
 import Foundation
 import GitCockpitCore
+import MCP
 
 extension MCPServer {
-    struct Prompt {
-        struct Argument {
+    struct Prompt: Sendable {
+        struct Argument: Sendable {
             let name: String
             let description: String
             var required = false
@@ -22,33 +23,18 @@ extension MCPServer {
         let title: String
         let description: String
         let arguments: [Argument]
-        let text: ([String: String]) -> String
+        let text: @Sendable ([String: String]) -> String
 
-        var definition: [String: Any] {
-            [
-                "name": name,
-                "title": title,
-                "description": description,
-                "arguments": arguments.map { ["name": $0.name, "description": $0.description, "required": $0.required] }
-            ]
+        var sdkPrompt: MCP.Prompt {
+            MCP.Prompt(
+                name: name,
+                title: title,
+                description: description,
+                arguments: arguments.map {
+                    MCP.Prompt.Argument(name: $0.name, description: $0.description, isRequired: $0.required)
+                }
+            )
         }
-    }
-
-    func getPrompt(_ params: [String: Any]) -> Result<[String: Any], RPCError> {
-        guard let name = params["name"] as? String else {
-            return .failure(RPCError(code: -32602, message: "Missing prompt name"))
-        }
-        guard let prompt = Self.prompts.first(where: { $0.name == name }) else {
-            return .failure(RPCError(code: -32602, message: "Unknown prompt: \(name)"))
-        }
-        let values = (params["arguments"] as? [String: Any] ?? [:]).compactMapValues { $0 as? String }
-        if let missing = prompt.arguments.first(where: { $0.required && (values[$0.name] ?? "").isEmpty }) {
-            return .failure(RPCError(code: -32602, message: "Missing argument '\(missing.name)'"))
-        }
-        return .success([
-            "description": prompt.description,
-            "messages": [["role": "user", "content": ["type": "text", "text": prompt.text(values)]]]
-        ])
     }
 
     static var prompts: [Prompt] { [

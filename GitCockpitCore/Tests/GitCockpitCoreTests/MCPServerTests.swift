@@ -1,4 +1,5 @@
 import Foundation
+import MCP
 import Testing
 @testable import GitCockpitCore
 @testable import GitCockpitMCP
@@ -10,47 +11,48 @@ struct MCPServerTests {
     init() throws {
         store = try CockpitStore.inMemory()
     }
-    var server: MCPServer {
-        MCPServer(store: store, issues: IssueSyncService(store: store, tokenProvider: { nil }))
-    }
 
-    private func call(_ json: String) async throws -> [String: Any] {
-        let response = try #require(await server.handle(line: json))
-        return try #require(JSONSerialization.jsonObject(with: Data(response.utf8)) as? [String: Any])
-    }
-
+    /// Calls a tool on a fresh connection.
     private func callTool(_ name: String, _ arguments: String) async throws -> (text: String, isError: Bool) {
-        let response = try await call(#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"\#(name)","arguments":\#(arguments)}}"#)
-        let result = try #require(response["result"] as? [String: Any])
-        let content = try #require((result["content"] as? [[String: Any]])?.first)
-        return (content["text"] as? String ?? "", result["isError"] as? Bool ?? false)
+        let connection = try await MCPTestConnection(store: store)
+        let result = try await connection.callTool(name, arguments)
+        await connection.close()
+        return result
     }
 
-    @Test func initializeNegotiatesProtocolVersion() async throws {
-        let response = try await call(#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}"#)
-        let result = try #require(response["result"] as? [String: Any])
-        #expect(result["protocolVersion"] as? String == "2025-03-26")
-        #expect((result["serverInfo"] as? [String: Any])?["name"] as? String == "gitcockpit")
-        #expect(response["id"] as? Int == 1)
+    @Test func handshakeReportsServerInfoAndInstructions() async throws {
+        let connection = try await MCPTestConnection(store: store)
+        #expect(connection.info.serverInfo?.name == "gitcockpit")
+        #expect(connection.info.instructions?.contains("Agents column") == true)
+        #expect(connection.info.capabilities.tools != nil)
+        #expect(connection.info.capabilities.prompts != nil)
+        await connection.close()
     }
 
-    @Test func notificationsGetNoResponse() async {
-        #expect(await server.handle(line: #"{"jsonrpc":"2.0","method":"notifications/initialized"}"#) == nil)
+    @Test func listsAllToolsAndPrompts() async throws {
+        let connection = try await MCPTestConnection(store: store)
+        let tools = try await connection.client.listTools().tools
+        #expect(tools.map(\.name) == MCPServer.tools.map(\.name))
+        #expect(tools.allSatisfy { $0.inputSchema.objectValue?["type"] == "object" })
+        let addCard = try #require(tools.first { $0.name == "add_card" })
+        #expect(addCard.inputSchema.objectValue?["required"] == ["project", "title"])
+        #expect(tools.first { $0.name == "delete_card" }?.annotations.destructiveHint == true)
+
+        let prompts = try await connection.client.listPrompts().prompts
+        #expect(prompts.map(\.name) == MCPServer.prompts.map(\.name))
+        let text = try await connection.promptText("start_work", ["project": "cockpit", "count": "2"])
+        #expect(text.contains("first 2 card(s)"))
+        await connection.close()
     }
 
-    @Test func unknownMethodAndParseErrors() async throws {
-        let unknown = try await call(#"{"jsonrpc":"2.0","id":2,"method":"nope"}"#)
-        #expect((unknown["error"] as? [String: Any])?["code"] as? Int == -32601)
-
-        let garbage = try await call("not json")
-        #expect((garbage["error"] as? [String: Any])?["code"] as? Int == -32700)
-    }
-
-    @Test func listsAllTools() async throws {
-        let response = try await call(#"{"jsonrpc":"2.0","id":3,"method":"tools/list"}"#)
-        let tools = try #require((response["result"] as? [String: Any])?["tools"] as? [[String: Any]])
-        #expect(tools.compactMap { $0["name"] as? String } == MCPServer.tools.map(\.name))
-        #expect(tools.allSatisfy { $0["inputSchema"] is [String: Any] })
+    @Test func unknownToolAndMissingPromptArgumentAreProtocolErrors() async throws {
+        let connection = try await MCPTestConnection(store: store)
+        await #expect(throws: MCPError.self) { try await connection.client.callTool(name: "nope") }
+        await #expect(throws: MCPError.self) { try await connection.client.getPrompt(name: "handoff") }
+        await #expect(throws: MCPError.self) {
+            try await connection.client.getPrompt(name: "handoff", arguments: ["project": ""])
+        }
+        await connection.close()
     }
 
     @Test func cardWorkflowThroughTools() async throws {
