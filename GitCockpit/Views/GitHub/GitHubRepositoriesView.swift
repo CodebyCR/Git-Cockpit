@@ -45,9 +45,9 @@ struct GitHubRepositoriesView: View {
             }
             guard matchesFilter else { return false }
             guard !searchText.isEmpty else { return true }
-            return repo.fullName.localizedCaseInsensitiveContains(searchText)
-                || (repo.description?.localizedCaseInsensitiveContains(searchText) ?? false)
-                || (repo.language?.localizedCaseInsensitiveContains(searchText) ?? false)
+            return SearchKey.matches(repo.fullName, query: searchText)
+                || SearchKey.matches(repo.description ?? "", query: searchText)
+                || SearchKey.matches(repo.language ?? "", query: searchText)
         }
     }
 

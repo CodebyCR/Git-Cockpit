@@ -75,6 +75,20 @@ scan.
 Every database has a built-in favorites tag (it can be renamed, not deleted). `set_favorite` adds or
 removes a project, and `list_projects` with `favorites_only` lists them.
 
+## Automatic tags
+
+Besides favorites, every database has four built-in tags Git Cockpit assigns itself from the commit
+activity of the local branches: Latest (commit in the last 7 days), Today's Favorite (top 3 by your
+commits today), Week's Favorite (top 5 by your commits in 7 days) and Stale (no commit for 180 days).
+They cannot be set by hand; `refresh_auto_tags` recomputes them.
+
+## Housekeeping
+
+- `prune_merged_branches` lists local branches already in the main branch (also squash merges).
+  It deletes only with `delete: true`; ask the user first and show the list.
+- `sort_repositories_by_language` plans moving clones into `<root>/<Language>/`; it moves only with
+  `apply: true`. Show the plan and ask before applying.
+
 ## MCP prompts
 
 The server also offers the workflows above as prompts: `start_work`, `handoff`,

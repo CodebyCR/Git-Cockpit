@@ -32,7 +32,7 @@ struct FavoritesTests {
         try store.ensureDefaultTags()
 
         #expect(try store.favoriteTag().id == own.id)
-        #expect(try store.tags().count == 1)
+        #expect(try store.tags().filter { !$0.isAutomatic }.count == 1)
     }
 
     @Test func setFavoriteTogglesTheTag() throws {
@@ -109,5 +109,50 @@ struct AgentEntryTests {
         let prompts = try await connection.client.listPrompts().prompts.map(\.name)
         #expect(prompts.contains("start_work") && prompts.contains("clean_up_duplicates"))
         await connection.close()
+    }
+}
+
+@Suite("Automatic tags")
+struct AutoTagTests {
+    let store: CockpitStore
+
+    init() throws { store = try CockpitStore.inMemory() }
+
+    @Test func everyDatabaseHasTheAutomaticTags() throws {
+        let keys = Set(try store.tags().compactMap(\.autoTag))
+        #expect(keys == Set(AutoTag.allCases))
+        #expect(throws: CockpitError.self) {
+            try store.deleteTag(id: try store.tags().first { $0.autoTag == .stale }!.id)
+        }
+    }
+
+    @Test func assignmentsFollowTheCommitActivity() throws {
+        let now = Date(timeIntervalSince1970: 2_000_000_000)
+        let day: TimeInterval = 86_400
+        let activities: [Int64: RepositoryActivity] = [
+            1: RepositoryActivity(lastCommit: now - 3_600, ownCommitsToday: 4, ownCommitsThisWeek: 9),
+            2: RepositoryActivity(lastCommit: now - 2 * day, ownCommitsToday: 0, ownCommitsThisWeek: 12),
+            3: RepositoryActivity(lastCommit: now - 30 * day, ownCommitsToday: 0, ownCommitsThisWeek: 0),
+            4: RepositoryActivity(lastCommit: now - 400 * day, ownCommitsToday: 0, ownCommitsThisWeek: 0)
+        ]
+        let result = RepositoryActivity.assignments(activities, now: now)
+        #expect(result[.latest] == [1, 2])
+        #expect(result[.todaysFavorite] == [1])
+        #expect(result[.weeksFavorite] == [1, 2])
+        #expect(result[.stale] == [4])
+    }
+
+    @Test func manualTaggingKeepsAutomaticTags() throws {
+        let project = try store.upsertRepository(name: "App", localPath: "/a", githubFullName: nil)
+        let swift = try store.createTag(name: "Swift", red: 1, green: 0, blue: 0)
+        #expect(try store.setAutoTags([.latest: [project.id]]))
+        #expect(try store.setAutoTags([.latest: [project.id]]) == false)
+
+        let latest = try store.tags().first { $0.autoTag == .latest }!
+        // A tag picker that sends the manual tags only (or tries to set an automatic one) changes manual tags only.
+        try store.setTags([swift.id], forRepository: project.id)
+        #expect(Set(try store.repositoryTagIDs()[project.id] ?? []) == [swift.id, latest.id])
+        try store.setTags([], forRepository: project.id)
+        #expect(try store.repositoryTagIDs()[project.id] == [latest.id])
     }
 }

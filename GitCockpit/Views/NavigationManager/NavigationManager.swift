@@ -60,6 +60,14 @@ struct NavigationManagerView: View {
         }
         .onChange(of: dataStore.searchPaths) { resetSelectionIfNeeded() }
         .onChange(of: dataStore.tags) { resetSelectionIfNeeded() }
+        .sheet(item: Binding(get: { dataStore.branchCleanup }, set: { dataStore.branchCleanup = $0 })) { request in
+            MergedBranchesSheet(request: request)
+                .environment(dataStore)
+        }
+        .sheet(item: Binding(get: { dataStore.languageSort }, set: { dataStore.languageSort = $0 })) { request in
+            LanguageSortSheet(request: request)
+                .environment(dataStore)
+        }
         .overlay(alignment: .bottom) {
             if let error = dataStore.errorMessage {
                 ErrorToast(message: error) { dataStore.errorMessage = nil }
@@ -90,6 +98,14 @@ struct NavigationManagerView: View {
                         .help("Drop repositories here to add them to the favorites")
                 }
 
+                // Automatic tags (Latest, Today's/Week's Favorite, Stale): assigned from the commit activity.
+                ForEach(dataStore.autoTags) { tag in
+                    Label(tag.name, systemImage: tag.autoTag?.systemImage ?? "tag")
+                        .badge(dataStore.usageCount(of: tag))
+                        .tag(SidebarSelection.tag(tag.id))
+                        .help(tag.autoTag?.explanation ?? "")
+                }
+
                 Label("GitHub", systemImage: "cloud")
                     .badge(gitHub.repositories.count)
                     .tag(SidebarSelection.gitHub)
@@ -104,6 +120,12 @@ struct NavigationManagerView: View {
                         .contextMenu {
                             Button("Show in Finder", systemImage: "folder") {
                                 NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: searchPath.path)
+                            }
+                            Button("Sort by Language…", systemImage: "folder.badge.gearshape") {
+                                dataStore.languageSort = LanguageSortRequest(folder: searchPath.path)
+                            }
+                            Button("Clean Up Merged Branches…", systemImage: "arrow.triangle.branch") {
+                                dataStore.branchCleanup = .allRepositories
                             }
                             Divider()
                             Button("Remove Location", systemImage: "minus.circle", role: .destructive) {
@@ -120,7 +142,7 @@ struct NavigationManagerView: View {
             }
 
             Section("Tags") {
-                if dataStore.tags.contains(where: { !$0.isFavorite }) {
+                if dataStore.tags.contains(where: { !$0.isFavorite && !$0.isAutomatic }) {
                     SidebarTagList(selection: $selection)
                         .environment(dataStore)
                 }
@@ -184,7 +206,7 @@ private struct SidebarTagList: View {
     /// Tags by how many repositories carry them, descending; equal counts alphabetically.
     private var sortedTags: [(tag: TagModel, count: Int)] {
         dataStore.tags
-            .filter { !$0.isFavorite }  // listed under Library
+            .filter { !$0.isFavorite && !$0.isAutomatic }  // listed under Library
             .map { (tag: $0, count: dataStore.usageCount(of: $0)) }
             .sorted {
                 $0.count != $1.count

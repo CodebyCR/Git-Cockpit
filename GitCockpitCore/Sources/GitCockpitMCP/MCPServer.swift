@@ -140,7 +140,7 @@ public final class MCPServer: Sendable {
     private func runTool(_ name: String, _ arguments: Arguments) async throws -> String {
         switch name {
         case "list_projects":
-            let query = arguments.string("query")?.lowercased()
+            let query = arguments.string("query")
             let counts = try store.cardCounts()
             let favoriteIDs = try favoriteProjectIDs()
             let favoritesOnly = arguments.bool("favorites_only") ?? false
@@ -148,8 +148,8 @@ public final class MCPServer: Sendable {
                 if favoritesOnly, !favoriteIDs.contains(project.id) { return false }
                 guard let query, !query.isEmpty else { return true }
                 return [project.name, project.localPath, project.githubFullName]
-                    .compactMap { $0?.lowercased() }
-                    .contains { $0.contains(query) }
+                    .compactMap { $0 }
+                    .contains { SearchKey.matches($0, query: query) }
             }
             return try encode(projects.map {
                 ProjectSummary($0, counts: counts[$0.id] ?? [:], favorite: favoriteIDs.contains($0.id))
@@ -259,6 +259,33 @@ public final class MCPServer: Sendable {
         case "move_repository":
             return try moveRepository(arguments)
 
+        case "sort_repositories_by_language":
+            let root = (try arguments.requiredString("root") as NSString).expandingTildeInPath
+            var paths = try arguments.stringArray("projects").map { reference in
+                guard let path = try store.findRepository(reference).localPath else {
+                    throw CockpitError.invalidInput("Project '\(reference)' has no local clone.")
+                }
+                return path
+            }
+            if paths.isEmpty {
+                let from = arguments.string("from").map { ($0 as NSString).expandingTildeInPath } ?? root
+                paths = try store.localRepositoryPaths(inside: from)
+            }
+            var plan = try await store.languageSortPlan(paths: paths, into: root)
+            if arguments.bool("apply") ?? false { plan = try store.applyLanguageSort(plan, root: root) }
+            return try encode(plan)
+
+        case "refresh_auto_tags":
+            try await store.refreshAutoTags()
+            let assigned = try store.repositoryTagIDs()
+            let names = Dictionary(uniqueKeysWithValues: try store.repositories().map { ($0.id, $0.name) })
+            return try encode(Dictionary(uniqueKeysWithValues: try store.tags().filter(\.isAutomatic).map { tag in
+                (tag.name, assigned.filter { $0.value.contains(tag.id) }.keys.compactMap { names[$0] }.sorted())
+            }))
+
+        case "prune_merged_branches":
+            return try await pruneMergedBranches(arguments)
+
         case "write_agent_entry":
             return try encode(try writeAgentEntry(arguments))
 
@@ -291,6 +318,19 @@ public final class MCPServer: Sendable {
         default:
             throw CockpitError.invalidInput("Unknown tool \(name)")
         }
+    }
+
+    /// `prune_merged_branches`: lists merged branches, deletes them with `delete: true`.
+    private func pruneMergedBranches(_ arguments: Arguments) async throws -> String {
+        var reports = try await store.mergedBranchReports(
+            project: arguments.string("project"), fetch: arguments.bool("fetch") ?? false
+        )
+        if arguments.bool("delete") ?? false {
+            let names = arguments.stringArray("branches")
+            reports = reports.map { MergedBranches.delete($0, names: names.isEmpty ? nil : Set(names)) }
+        }
+        if reports.isEmpty { return "No local repository has merged branches." }
+        return try encode(reports)
     }
 
     /// `move_repository`: `project` is an id, a name or a local path.
@@ -679,6 +719,59 @@ extension MCPServer {
                 "name": ["type": "string", "description": "New folder name for the clone. Omit to keep the current name."]
             ],
             required: ["project", "folder"]
+        ),
+        Tool(
+            name: "sort_repositories_by_language",
+            title: "Sort repositories by language",
+            description: """
+                Sorts local clones into one folder per main language: <root>/Swift/, <root>/Python/, … (main \
+                language by bytes, like GitHub; an existing folder in root is reused regardless of case). Boards, \
+                notes and tags follow. Without 'apply' it only returns the plan (status move, already_sorted, \
+                unknown_language, conflict); with 'apply: true' it moves the repositories marked 'move'.
+                """,
+            properties: [
+                "root": ["type": "string", "description": "Folder that gets the language folders (~ allowed). Must exist."],
+                "from": ["type": "string", "description": "Sort the repositories inside this folder. Defaults to root."],
+                "projects": [
+                    "type": "array", "items": ["type": "string"],
+                    "description": "Sort only these projects (id, owner/repo, path or name) instead of 'from'."
+                ],
+                "apply": ["type": "boolean", "description": "Move the repositories. Defaults to false (plan only)."]
+            ],
+            required: ["root"],
+            destructive: true
+        ),
+        Tool(
+            name: "refresh_auto_tags",
+            title: "Refresh automatic tags",
+            description: """
+                Updates the automatic tags from the commit activity of the local branches: Latest (commit in the \
+                last 7 days), Today's Favorite (top 3 by your commits today), Week's Favorite (top 5 by your \
+                commits in 7 days), Stale (no commit for 180 days). Returns the projects per tag.
+                """,
+            properties: [:],
+            required: []
+        ),
+        Tool(
+            name: "prune_merged_branches",
+            title: "Clean up merged branches",
+            description: """
+                Finds local branches that are already in the main branch (origin/HEAD, main or master): merged \
+                normally or with "Squash and merge". The checked-out branch and main/master/develop are never \
+                touched. Without 'delete' it only lists them; with 'delete: true' it deletes them locally \
+                (remote branches stay). Without 'project' it checks every local repository.
+                """,
+            properties: [
+                "project": ["type": "string", "description": "Only this project (id, owner/repo, path or name)."],
+                "fetch": ["type": "boolean", "description": "git fetch --prune first, so merges on GitHub are known. Defaults to false."],
+                "delete": ["type": "boolean", "description": "Delete the merged branches. Defaults to false (list only)."],
+                "branches": [
+                    "type": "array", "items": ["type": "string"],
+                    "description": "With 'delete': only these branch names. Defaults to all merged branches."
+                ]
+            ],
+            required: [],
+            destructive: true
         ),
         Tool(
             name: "project_stats",

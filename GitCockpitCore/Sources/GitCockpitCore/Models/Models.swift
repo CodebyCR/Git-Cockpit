@@ -33,6 +33,9 @@ public struct Tag: Identifiable, Hashable, Codable, Sendable {
 
     public var isFavorite: Bool { systemKey == Self.favoriteKey }
     public var isSystemTag: Bool { systemKey != nil }
+    /// Assigned by Git Cockpit from the commit activity (see `AutoTag`), not by hand.
+    public var isAutomatic: Bool { systemKey.flatMap(AutoTag.init(rawValue:)) != nil }
+    public var autoTag: AutoTag? { systemKey.flatMap(AutoTag.init(rawValue:)) }
 }
 
 /// A project: a local clone and/or a GitHub repository, with notes and a kanban board.

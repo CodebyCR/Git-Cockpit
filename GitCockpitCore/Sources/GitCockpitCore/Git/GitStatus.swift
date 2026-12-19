@@ -62,4 +62,24 @@ struct Git {
         let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         return text
     }
+
+    /// Runs a git command that changes something; returns success and the combined output (the
+    /// error message when it failed).
+    func runReportingErrors(_ arguments: String...) -> (succeeded: Bool, output: String) {
+        runReportingErrors(arguments)
+    }
+
+    func runReportingErrors(_ arguments: [String]) -> (succeeded: Bool, output: String) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        process.arguments = ["-C", path] + arguments
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = output
+        do { try process.run() } catch { return (false, error.localizedDescription) }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        return (process.terminationStatus == 0, text)
+    }
 }

@@ -103,7 +103,8 @@ public struct SearchResults: Sendable {
 }
 
 extension CockpitStore {
-    /// Case-insensitive search over project names, paths, GitHub names, tags, card titles/bodies and notes.
+    /// Search over project names, paths, GitHub names, tags, card titles/bodies and notes that ignores
+    /// case, diacritics, spaces and punctuation (see `SearchKey`): "Git Cockpit" finds "Git-Cockpit".
     /// A query starting with `#` searches tags only: `#swift` finds the tags starting with "swift"
     /// and the projects that carry them.
     public func search(_ query: String, limit: Int = 50) throws -> SearchResults {
@@ -111,16 +112,25 @@ extension CockpitStore {
         let tagsOnly = trimmed.hasPrefix("#")
         if tagsOnly { trimmed = String(trimmed.dropFirst()).trimmingCharacters(in: .whitespaces) }
         guard !trimmed.isEmpty else { return SearchResults() }
-        let escaped = trimmed
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "%", with: "\\%")
-            .replacingOccurrences(of: "_", with: "\\_")
-        let pattern = "%" + escaped + "%"
+
+        // Normally both sides are folded with `search_key`. A query of punctuation only ("%") has no
+        // key, so it is matched literally (LIKE wildcards escaped).
+        let key = SearchKey.make(trimmed)
+        let term = key.isEmpty
+            ? trimmed
+                .replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: "%", with: "\\%")
+                .replacingOccurrences(of: "_", with: "\\_")
+            : key
+        let pattern = "%" + term + "%"
+        func matches(_ column: String) -> String {
+            key.isEmpty ? "\(column) LIKE ?1 ESCAPE '\\'" : "search_key(\(column)) LIKE ?1"
+        }
 
         var results = SearchResults()
         results.tags = try database.query("""
-            SELECT * FROM tag WHERE name LIKE ?1 ESCAPE '\\' ORDER BY name COLLATE NOCASE LIMIT ?2;
-            """, [tagsOnly ? escaped + "%" : pattern, limit]).map(Self.tag)
+            SELECT * FROM tag WHERE \(matches("name")) ORDER BY name COLLATE NOCASE LIMIT ?2;
+            """, [tagsOnly ? term + "%" : pattern, limit]).map(Self.tag)
         let tagIDs = results.tags.map(\.id)
         let tagged = tagIDs.isEmpty ? [] : try database.query("""
             SELECT DISTINCT w.* FROM repository_wrapper w
@@ -135,17 +145,17 @@ extension CockpitStore {
 
         let named = try database.query("""
             SELECT * FROM repository_wrapper
-            WHERE name LIKE ?1 ESCAPE '\\' OR local_path LIKE ?1 ESCAPE '\\' OR github_full_name LIKE ?1 ESCAPE '\\'
+            WHERE \(matches("name")) OR \(matches("local_path")) OR \(matches("github_full_name"))
             ORDER BY name COLLATE NOCASE LIMIT ?2;
             """, [pattern, limit]).map(Self.repository)
         let namedIDs = Set(named.map(\.id))
         results.projects = named + tagged.filter { !namedIDs.contains($0.id) }
         results.cards = try database.query("""
-            SELECT * FROM card WHERE title LIKE ?1 ESCAPE '\\' OR body LIKE ?1 ESCAPE '\\'
+            SELECT * FROM card WHERE \(matches("title")) OR \(matches("body"))
             ORDER BY updated_at DESC LIMIT ?2;
             """, [pattern, limit]).map(Self.card)
         results.notes = try database.query("""
-            SELECT * FROM repository_wrapper WHERE notes LIKE ?1 ESCAPE '\\'
+            SELECT * FROM repository_wrapper WHERE \(matches("notes"))
             ORDER BY name COLLATE NOCASE LIMIT ?2;
             """, [pattern, limit]).map(Self.repository)
         return results

@@ -145,29 +145,40 @@ public final class CockpitStore: @unchecked Sendable {
     /// Creates the built-in tags if they are missing. An existing tag with a matching name
     /// (e.g. a hand-made "Favoriten") is adopted instead of adding a second one.
     func ensureDefaultTags() throws {
+        let german = Locale.preferredLanguages.first?.hasPrefix("de") == true
+        var builtIns: [(key: String, names: [String], name: String, color: (Double, Double, Double))] = [
+            (Tag.favoriteKey, Self.favoriteTagNames, german ? "Favoriten" : "Favorites", (1.0, 0.72, 0.0))
+        ]
+        builtIns += AutoTag.allCases.map { tag in
+            (tag.rawValue, tag.adoptableNames, german ? tag.germanName : tag.englishName, tag.color)
+        }
+
         try database.transaction {
-            guard try database.query("SELECT 1 FROM tag WHERE system_key = ?;", [Tag.favoriteKey]).isEmpty else { return }
-            let names = Self.favoriteTagNames
-            let placeholders = names.map { _ in "?" }.joined(separator: ", ")
-            let adopted = try database.run(
-                "UPDATE tag SET system_key = ? WHERE id = (SELECT id FROM tag WHERE name IN (\(placeholders)) ORDER BY id LIMIT 1);",
-                [Tag.favoriteKey] + names
-            )
-            guard adopted == 0 else { return }
-            try database.run(
-                "INSERT INTO tag (name, red, green, blue, system_key) VALUES (?, ?, ?, ?, ?);",
-                [Self.defaultFavoriteTagName, 1.0, 0.72, 0.0, Tag.favoriteKey]
-            )
+            for builtIn in builtIns {
+                guard try database.query("SELECT 1 FROM tag WHERE system_key = ?;", [builtIn.key]).isEmpty else { continue }
+                let placeholders = builtIn.names.map { _ in "?" }.joined(separator: ", ")
+                let adopted = try database.run(
+                    """
+                    UPDATE tag SET system_key = ? WHERE system_key IS NULL AND id = (
+                        SELECT id FROM tag WHERE name IN (\(placeholders)) AND system_key IS NULL ORDER BY id LIMIT 1
+                    );
+                    """,
+                    [builtIn.key] + builtIn.names
+                )
+                guard adopted == 0 else { continue }
+                // A tag of the same name may already be another built-in; then add a suffix.
+                var name = builtIn.name
+                while try !database.query("SELECT 1 FROM tag WHERE name = ?;", [name]).isEmpty { name += " ✦" }
+                try database.run(
+                    "INSERT INTO tag (name, red, green, blue, system_key) VALUES (?, ?, ?, ?, ?);",
+                    [name, builtIn.color.0, builtIn.color.1, builtIn.color.2, builtIn.key]
+                )
+            }
         }
     }
 
     /// Names an existing tag may already carry for favorites (compared case-insensitively).
     static let favoriteTagNames = ["Favoriten", "Favorit", "Favorites", "Favorite", "Favourites", "Favourite"]
-
-    /// "Favoriten" for German, otherwise "Favorites". Tags are data, so this is decided once on creation.
-    static var defaultFavoriteTagName: String {
-        Locale.preferredLanguages.first?.hasPrefix("de") == true ? "Favoriten" : "Favorites"
-    }
 
     /// Tag ids per repository wrapper id.
     public func repositoryTagIDs() throws -> [Int64: [Int64]] {
@@ -180,8 +191,15 @@ public final class CockpitStore: @unchecked Sendable {
 
     public func setTags(_ tagIDs: [Int64], forRepository repositoryID: Int64) throws {
         try database.transaction {
-            try database.run("DELETE FROM repository_tag WHERE repository_id = ?;", [repositoryID])
-            for tagID in tagIDs {
+            // Automatic tags are kept: Git Cockpit assigns them (`refreshAutoTags`), not the caller.
+            try database.run("""
+                DELETE FROM repository_tag WHERE repository_id = ?1
+                AND tag_id NOT IN (SELECT id FROM tag WHERE system_key IN (\(AutoTag.sqlList)));
+                """, [repositoryID])
+            let automatic = Set(try database.query(
+                "SELECT id FROM tag WHERE system_key IN (\(AutoTag.sqlList));"
+            ).compactMap { $0.int64("id") })
+            for tagID in tagIDs where !automatic.contains(tagID) {
                 try database.run(
                     "INSERT OR IGNORE INTO repository_tag (repository_id, tag_id) VALUES (?, ?);",
                     [repositoryID, tagID]

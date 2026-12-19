@@ -33,8 +33,8 @@ struct GlobalSearchView: View {
     private func tagMatches(_ tag: TagModel) -> Bool {
         guard !tagTerm.isEmpty else { return isTagQuery }
         return isTagQuery
-            ? tag.name.lowercased().hasPrefix(tagTerm.lowercased())
-            : tag.name.localizedCaseInsensitiveContains(tagTerm)
+            ? SearchKey.hasPrefix(tag.name, query: tagTerm)
+            : SearchKey.matches(tag.name, query: tagTerm)
     }
 
     private var matchingTags: [TagModel] {
@@ -47,7 +47,7 @@ struct GlobalSearchView: View {
             guard !isTagQuery else { return false }
             return [repo.displayName, repo.pathToRoot, repo.currentBranch, repo.gitHubFullName, repo.remoteHost]
                 .compactMap { $0 }
-                .contains { $0.localizedCaseInsensitiveContains(trimmedQuery) }
+                .contains { SearchKey.matches($0, query: trimmedQuery) }
         }
         return RepositoryGroup.make(from: matches)
             .sorted { $0.primary.displayName.localizedStandardCompare($1.primary.displayName) == .orderedAscending }
@@ -57,7 +57,7 @@ struct GlobalSearchView: View {
     private var remoteMatches: [GitHubRepository] {
         gitHub.repositories.filter { repo in
             dataStore.localRepository(forGitHubFullName: repo.fullName) == nil
-                && ([repo.fullName, repo.description ?? ""].contains { $0.localizedCaseInsensitiveContains(trimmedQuery) })
+                && ([repo.fullName, repo.description ?? ""].contains { SearchKey.matches($0, query: trimmedQuery) })
         }
     }
 
@@ -293,7 +293,7 @@ private struct CardResultRow: View {
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                if !card.body.isEmpty, card.body.localizedCaseInsensitiveContains(query) {
+                if !card.body.isEmpty, SearchKey.matches(card.body, query: query) {
                     Text(highlighted(snippet(of: card.body, around: query), query: query))
                         .font(.caption)
                         .foregroundStyle(.tertiary)
