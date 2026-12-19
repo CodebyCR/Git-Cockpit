@@ -14,8 +14,7 @@ extension CockpitStore {
     /// The path becomes a search path unless an existing search path already contains it.
     public func addLocalRepositories(at path: String) throws -> AddRepositoriesResult {
         let url = URL(fileURLWithPath: Self.canonicalPath(path))
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+        guard FileManager.default.directoryExists(atPath: url.path) else {
             throw CockpitError.invalidInput("'\(url.path)' is not a folder.")
         }
 
@@ -46,9 +45,9 @@ extension CockpitStore {
     /// matching the paths the scanner reports.
     public static func canonicalPath(_ path: String) -> String {
         let expanded = (path as NSString).expandingTildeInPath
-        guard let resolved = realpath(expanded, nil) else { return URL(fileURLWithPath: expanded).standardizedFileURL.path }
-        defer { free(resolved) }
-        return String(cString: resolved)
+        guard let resolved = unsafe realpath(expanded, nil) else { return URL(fileURLWithPath: expanded).standardizedFileURL.path }
+        defer { unsafe free(resolved) }
+        return unsafe String(cString: resolved)
     }
 
     static func path(_ path: String, isInside folder: String) -> Bool {

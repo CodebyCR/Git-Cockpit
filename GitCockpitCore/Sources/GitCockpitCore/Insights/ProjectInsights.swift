@@ -15,8 +15,7 @@ public enum ProjectInsights {
     /// `@concurrent`: always runs off the caller's actor, so the app's main thread stays free while scanning.
     @concurrent
     public static func report(at path: String, includeHistory: Bool = true) async throws -> ProjectReport {
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue else {
+        guard FileManager.default.directoryExists(atPath: path) else {
             throw CockpitError.invalidInput("No folder at \(path)")
         }
         var scanner = ProjectScanner(root: URL(fileURLWithPath: path))

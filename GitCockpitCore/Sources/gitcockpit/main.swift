@@ -391,7 +391,8 @@ do {
 
     let total = report.totalLines
     print("\(tildePath(report.root))")
-    let shares = report.shares(by: .bytes).prefix(6).map { "\($0.language) \(String(format: "%.1f", $0.share * 100))%" }
+    let percent = FloatingPointFormatStyle<Double>(locale: Locale(identifier: "en_US_POSIX")).precision(.fractionLength(1))
+    let shares = report.shares(by: .bytes).prefix(6).map { "\($0.language) \(($0.share * 100).formatted(percent))%" }
     print("  Languages  \(shares.joined(separator: " · "))")
     print("  Lines      \(total.total) total · \(total.code) code · \(total.comment) comments · \(total.blank) blank")
     print("  Files      \(report.totalFiles)")

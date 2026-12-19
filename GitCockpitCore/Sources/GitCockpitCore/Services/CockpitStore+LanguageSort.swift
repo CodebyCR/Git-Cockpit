@@ -44,8 +44,7 @@ extension CockpitStore {
     /// An existing language folder in `root` is reused regardless of case ("swift" for Swift).
     public func languageSortPlan(paths: [String], into root: String) async throws -> [LanguageMove] {
         let root = Self.canonicalPath(root)
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: root, isDirectory: &isDirectory), isDirectory.boolValue else {
+        guard FileManager.default.directoryExists(atPath: root) else {
             throw CockpitError.invalidInput("'\(root)' is not a folder.")
         }
         let existingFolders = (try? FileManager.default.contentsOfDirectory(atPath: root)) ?? []
