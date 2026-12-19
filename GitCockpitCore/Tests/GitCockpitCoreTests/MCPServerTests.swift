@@ -49,6 +49,9 @@ struct MCPServerTests {
         let connection = try await MCPTestConnection(store: store)
         await #expect(throws: MCPError.self) { try await connection.client.callTool(name: "nope") }
         await #expect(throws: MCPError.self) { try await connection.client.getPrompt(name: "handoff") }
+        await #expect(throws: MCPError.self) {
+            try await connection.client.getPrompt(name: "handoff", arguments: ["project": ""])
+        }
         await connection.close()
     }
 

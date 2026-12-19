@@ -47,7 +47,11 @@ public final class MCPServer: Sendable {
         }
         for prompt in Self.prompts {
             await server.addPrompt(prompt.sdkPrompt) { values, _ in
-                GetPrompt.Result(
+                // The SDK only checks that required arguments are present; an empty one is missing too.
+                if let missing = prompt.arguments.first(where: { $0.required && (values[$0.name] ?? "").isEmpty }) {
+                    throw MCPError.invalidParams("Missing argument '\(missing.name)'")
+                }
+                return GetPrompt.Result(
                     messages: [.user(.text(prompt.text(values)))],
                     description: prompt.description
                 )
