@@ -59,6 +59,8 @@ public enum CardStatus: String, CaseIterable, Codable, Sendable, Identifiable {
     case backlog
     case todo
     case inProgress = "in_progress"
+    /// Release work outside the code: store listings, screenshots, review forms, store settings.
+    case publishing
     case done
 
     public var id: Self { self }
@@ -69,6 +71,7 @@ public enum CardStatus: String, CaseIterable, Codable, Sendable, Identifiable {
         case .backlog: "Backlog"
         case .todo: "To Do"
         case .inProgress: "In Progress"
+        case .publishing: "Publishing"
         case .done: "Done"
         }
     }

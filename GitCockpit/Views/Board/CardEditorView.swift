@@ -196,6 +196,7 @@ extension CardStatus {
         case .backlog: .gray
         case .todo: .blue
         case .inProgress: .orange
+        case .publishing: .pink
         case .done: .green
         }
     }

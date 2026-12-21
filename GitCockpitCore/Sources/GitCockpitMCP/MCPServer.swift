@@ -64,7 +64,7 @@ public final class MCPServer: Sendable {
 
     static let instructions = """
     Git Cockpit manages the user's git repositories as projects. Each project has free-form notes \
-    and a kanban board (columns: issues, backlog, todo, in_progress, done). Cards can be turned into GitHub \
+    and a kanban board (columns: issues, backlog, todo, in_progress, publishing, done; publishing holds release work outside the code, such as store listings, screenshots and review forms). Cards can be turned into GitHub \
     issues; moving a linked card to "done" closes the issue. import_issues loads a project's open GitHub \
     issues into the "issues" column, from where they are sorted into the board. Reference projects by id, owner/repo, \
     local path or name (use list_projects first).
