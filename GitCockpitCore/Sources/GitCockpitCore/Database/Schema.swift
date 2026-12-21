@@ -112,12 +112,57 @@ enum Schema {
         DROP TABLE card;
         ALTER TABLE card_new RENAME TO card;
         CREATE INDEX card_board ON card (repository_id, status, position);
+        """,
+        // v4: board columns become data. `board_column` holds them (shared by every board), seeded with
+        // the built-in ones plus "Publishing"; `card.status` references a column's key instead of a
+        // CHECK list, so adding a column never needs a migration again. Rebuilt like v3.
+        """
+        CREATE TABLE board_column (
+            key       TEXT PRIMARY KEY,
+            title     TEXT NOT NULL,
+            color     TEXT NOT NULL,
+            position  REAL NOT NULL
+        );
+
+        INSERT INTO board_column (key, title, color, position) VALUES
+            ('issues', 'GitHub Issues', 'purple', 0),
+            ('backlog', 'Backlog', 'gray', 1),
+            ('todo', 'To Do', 'blue', 2),
+            ('in_progress', 'In Progress', 'orange', 3),
+            ('publishing', 'Publishing', 'pink', 4),
+            ('done', 'Done', 'green', 5);
+
+        CREATE TABLE card_new (
+            id             INTEGER PRIMARY KEY,
+            repository_id  INTEGER NOT NULL REFERENCES repository_wrapper(id) ON DELETE CASCADE,
+            title          TEXT NOT NULL,
+            body           TEXT NOT NULL DEFAULT '',
+            status         TEXT NOT NULL REFERENCES board_column(key),
+            position       REAL NOT NULL,
+            issue_number   INTEGER,
+            issue_url      TEXT,
+            issue_state    TEXT CHECK (issue_state IN ('open', 'closed')),
+            created_at     REAL NOT NULL,
+            updated_at     REAL NOT NULL
+        );
+
+        INSERT INTO card_new (
+            id, repository_id, title, body, status, position, issue_number, issue_url, issue_state,
+            created_at, updated_at
+        )
+        SELECT id, repository_id, title, body, status, position, issue_number, issue_url, issue_state,
+               created_at, updated_at
+        FROM card;
+
+        DROP TABLE card;
+        ALTER TABLE card_new RENAME TO card;
+        CREATE INDEX card_board ON card (repository_id, status, position);
         """
     ]
 
     /// Migrations (by index) that rebuild a table other tables point at. They run with foreign keys off,
     /// the procedure SQLite documents: otherwise `DROP TABLE card` would clear `agent_entry.card_id`.
-    static let rebuildsTables: Set<Int> = [2]
+    static let rebuildsTables: Set<Int> = [2, 3]
 
     static func migrate(_ database: SQLiteDatabase) throws {
         let current = try database.userVersion

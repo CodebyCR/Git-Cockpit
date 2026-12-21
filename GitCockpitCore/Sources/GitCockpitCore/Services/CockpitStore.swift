@@ -347,7 +347,7 @@ public final class CockpitStore: @unchecked Sendable {
         var result: [Int64: [CardStatus: Int]] = [:]
         let rows = try database.query("SELECT repository_id, status, COUNT(*) AS n FROM card GROUP BY repository_id, status;")
         for row in rows {
-            guard let status = row.string("status").flatMap(CardStatus.init(rawValue:)) else { continue }
+            guard let status = row.string("status").map(CardStatus.init(rawValue:)) else { continue }
             result[row.int64("repository_id")!, default: [:]][status] = Int(row.int64("n")!)
         }
         return result
@@ -358,6 +358,7 @@ public final class CockpitStore: @unchecked Sendable {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { throw CockpitError.invalidInput("Card title must not be empty.") }
         guard try repository(id: repositoryID) != nil else { throw CockpitError.notFound("project #\(repositoryID)") }
+        _ = try column(status)
 
         return try database.transaction {
             let now = Date.now
@@ -394,6 +395,7 @@ public final class CockpitStore: @unchecked Sendable {
     @discardableResult
     public func moveCard(id: Int64, to status: CardStatus, index: Int? = nil) throws -> Card {
         try database.transaction {
+            _ = try column(status)
             let moving = try card(id: id)
             var column = try database.query(
                 "SELECT id FROM card WHERE repository_id = ? AND status = ? AND id != ? ORDER BY position, id;",
@@ -519,7 +521,7 @@ public final class CockpitStore: @unchecked Sendable {
             repositoryID: row.int64("repository_id")!,
             title: row.string("title")!,
             body: row.string("body") ?? "",
-            status: row.string("status").flatMap(CardStatus.init(rawValue:)) ?? .todo,
+            status: row.string("status").map(CardStatus.init(rawValue:)) ?? .todo,
             position: row.double("position") ?? 0,
             issueNumber: row.int64("issue_number").map(Int.init),
             issueURL: row.string("issue_url").flatMap(URL.init(string:)),

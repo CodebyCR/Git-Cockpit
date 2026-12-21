@@ -15,6 +15,8 @@ public struct CockpitSnapshot: Sendable {
     public let repositories: [RepositoryWrapper]
     /// Tag ids per project id.
     public let repositoryTagIDs: [Int64: [Int64]]
+    /// The board's columns, left to right.
+    public let columns: [BoardColumn]
     /// Card counts per status and project id.
     public let cardCounts: [Int64: [CardStatus: Int]]
     /// Number of agent entries (handoffs, plans, …) per project id.
@@ -49,6 +51,7 @@ extension CockpitStore {
                 tags: try tags(),
                 repositories: try repositories(),
                 repositoryTagIDs: try repositoryTagIDs(),
+                columns: try columns(),
                 cardCounts: try cardCounts(),
                 agentEntryCounts: try agentEntryCounts(),
                 dataVersion: dataVersion()

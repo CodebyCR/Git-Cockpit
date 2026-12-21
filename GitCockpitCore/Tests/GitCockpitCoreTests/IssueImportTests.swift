@@ -88,4 +88,44 @@ struct IssueImportTests {
         try store.deleteCard(id: 5)
         #expect(try store.agentEntries(repositoryID: 1).first?.cardID == nil)
     }
+
+    @Test("Upgrading a v3 database keeps its cards and accepts the publishing column")
+    func migratesFromVersion3() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "gitcockpit-migrate-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "cockpit.sqlite")
+
+        do {
+            let database = try SQLiteDatabase(path: url.path)
+            for sql in Schema.migrations.prefix(2) { try database.execute(sql) }
+            try database.execute("PRAGMA foreign_keys = OFF;")
+            try database.execute(Schema.migrations[2])
+            try database.execute("PRAGMA foreign_keys = ON;")
+            try database.execute("PRAGMA user_version = 3;")
+            try database.run(
+                "INSERT INTO repository_wrapper (id, name, created_at, updated_at) VALUES (1, 'cockpit', 0, 0);"
+            )
+            try database.run(
+                """
+                INSERT INTO card (id, repository_id, title, status, position, created_at, updated_at)
+                VALUES (7, 1, 'Imported issue', 'issues', 0, 0, 0);
+                """
+            )
+            try database.run(
+                """
+                INSERT INTO agent_entry (repository_id, card_id, kind, title, created_at, updated_at)
+                VALUES (1, 7, 'note', 'Note', 0, 0);
+                """
+            )
+        }
+
+        let store = try CockpitStore(url: url)
+        #expect(try store.database.userVersion == Schema.migrations.count)
+        #expect(try store.card(id: 7).status == .issues)
+        #expect(try store.agentEntries(repositoryID: 1).first?.cardID == 7)
+        let moved = try store.moveCard(id: 7, to: .publishing)
+        #expect(moved.status == .publishing)
+        #expect(try store.addCard(repositoryID: 1, title: "Screenshots", status: .publishing).status == .publishing)
+    }
 }

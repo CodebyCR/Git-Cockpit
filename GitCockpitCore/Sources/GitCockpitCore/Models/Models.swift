@@ -53,25 +53,60 @@ public struct RepositoryWrapper: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
-public enum CardStatus: String, CaseIterable, Codable, Sendable, Identifiable {
+/// A board column's key, as cards store it in `card.status`. Columns are data (`BoardColumn`, table
+/// `board_column`): the user adds, renames, reorders and deletes them. The constants are the built-in
+/// columns; `issues`, `todo` and `done` carry behavior and cannot be deleted.
+public struct CardStatus: RawRepresentable, Hashable, Codable, Sendable, Identifiable, CustomStringConvertible {
+    public let rawValue: String
+
+    public init(rawValue: String) { self.rawValue = rawValue }
+
     /// Open issues loaded from GitHub that nobody has sorted into the board yet.
-    case issues
-    case backlog
-    case todo
-    case inProgress = "in_progress"
-    case done
+    public static let issues = CardStatus(rawValue: "issues")
+    public static let backlog = CardStatus(rawValue: "backlog")
+    /// Where a card goes when no column is named.
+    public static let todo = CardStatus(rawValue: "todo")
+    public static let inProgress = CardStatus(rawValue: "in_progress")
+    /// Release work outside the code: store listings, screenshots, review forms, store settings.
+    public static let publishing = CardStatus(rawValue: "publishing")
+    /// Moving a card linked to a GitHub issue in or out of here closes or reopens the issue.
+    public static let done = CardStatus(rawValue: "done")
+
+    /// Columns the app relies on: the issue import, the default for new cards, issue closing.
+    public static let protected: Set<CardStatus> = [.issues, .todo, .done]
+
+    public var id: String { rawValue }
+    public var description: String { rawValue }
+
+    /// A plain string in JSON, as the enum it replaced was.
+    public init(from decoder: Decoder) throws {
+        rawValue = try decoder.singleValueContainer().decode(String.self)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+}
+
+/// The colors a column can be tinted with, by name (the app maps them to SwiftUI colors).
+public enum ColumnColor: String, CaseIterable, Codable, Sendable, Identifiable {
+    case gray, blue, teal, mint, green, yellow, orange, red, pink, purple, indigo, brown
 
     public var id: Self { self }
+}
 
-    public var title: String {
-        switch self {
-        case .issues: "GitHub Issues"
-        case .backlog: "Backlog"
-        case .todo: "To Do"
-        case .inProgress: "In Progress"
-        case .done: "Done"
-        }
-    }
+/// One column of every project's kanban board (columns are shared by all boards).
+public struct BoardColumn: Identifiable, Hashable, Codable, Sendable {
+    /// Stable key, stored in `card.status`; derived from the title when the column is added.
+    public let key: CardStatus
+    public var title: String
+    public var color: ColumnColor
+    public var position: Double
+
+    public var id: CardStatus { key }
+    /// Built-in columns with behavior cannot be deleted (they can be renamed and moved).
+    public var isProtected: Bool { CardStatus.protected.contains(key) }
 }
 
 public enum IssueState: String, Codable, Sendable {

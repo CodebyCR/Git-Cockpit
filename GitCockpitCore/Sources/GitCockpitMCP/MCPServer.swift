@@ -64,7 +64,10 @@ public final class MCPServer: Sendable {
 
     static let instructions = """
     Git Cockpit manages the user's git repositories as projects. Each project has free-form notes \
-    and a kanban board (columns: issues, backlog, todo, in_progress, done). Cards can be turned into GitHub \
+    and a kanban board. The board's columns are shared by all projects and can be listed, added, renamed, \
+    recolored, reordered and deleted (list_columns, add_column, update_column, delete_column); built in are \
+    issues, backlog, todo, in_progress, publishing (release work outside the code: store listings, \
+    screenshots, review forms) and done. Cards can be turned into GitHub \
     issues; moving a linked card to "done" closes the issue. import_issues loads a project's open GitHub \
     issues into the "issues" column, from where they are sorted into the board. Reference projects by id, owner/repo, \
     local path or name (use list_projects first).
@@ -124,8 +127,7 @@ public final class MCPServer: Sendable {
     ] }
     private static var statusProperty: [String: Any] { [
         "type": "string",
-        "enum": CardStatus.allCases.map(\.rawValue),
-        "description": "Kanban column."
+        "description": "Column key, e.g. backlog, todo, in_progress, publishing, done (list_columns has all of them)."
     ] }
 
     /// Tool failures are reported as results with isError and the error's own message, so the
@@ -160,6 +162,7 @@ public final class MCPServer: Sendable {
             let project = try store.findRepository(try arguments.requiredString("project"))
             return try encode(ProjectBoard(
                 project,
+                columns: try store.columns(),
                 cards: try store.cards(repositoryID: project.id),
                 agentEntries: try store.agentEntries(repositoryID: project.id, limit: 20),
                 latestHandoff: try store.latestHandoff(repositoryID: project.id),
@@ -314,6 +317,9 @@ public final class MCPServer: Sendable {
             try store.deleteAgentEntry(id: id)
             return "Deleted agent entry #\(id)."
 
+        case "list_columns", "add_column", "update_column", "delete_column":
+            return try runColumnTool(name, arguments)
+
         case "set_favorite":
             let project = try store.findRepository(try arguments.requiredString("project"))
             let favorite = arguments.bool("favorite") ?? true
@@ -466,13 +472,18 @@ struct Arguments {
         return format
     }
 
+    /// A column key; whether that column exists is checked by the store, which names the known ones.
     func status(_ key: String) throws -> CardStatus? {
+        string(key).map(CardStatus.init(rawValue:))
+    }
+
+    func color(_ key: String) throws -> ColumnColor? {
         guard let raw = string(key) else { return nil }
-        guard let status = CardStatus(rawValue: raw) else {
-            let allowed = CardStatus.allCases.map(\.rawValue).joined(separator: ", ")
-            throw CockpitError.invalidInput("Invalid status '\(raw)'. Allowed: \(allowed).")
+        guard let color = ColumnColor(rawValue: raw) else {
+            let allowed = ColumnColor.allCases.map(\.rawValue).joined(separator: ", ")
+            throw CockpitError.invalidInput("Invalid color '\(raw)'. Allowed: \(allowed).")
         }
-        return status
+        return color
     }
 }
 
@@ -510,25 +521,36 @@ struct ProjectSummary: Encodable {
         name = project.name
         localPath = project.localPath
         githubFullName = project.githubFullName
-        cardCounts = Dictionary(uniqueKeysWithValues: CardStatus.allCases.map { ($0.rawValue, counts[$0] ?? 0) })
+        cardCounts = Dictionary(uniqueKeysWithValues: counts.map { ($0.key.rawValue, $0.value) })
         self.favorite = favorite
     }
+}
+
+/// One column of a board with its cards, in board order.
+struct ColumnCards: Encodable {
+    let key: CardStatus
+    let title: String
+    let cards: [Card]
 }
 
 struct ProjectBoard: Encodable {
     let project: ProjectSummary
     let notes: String
-    let columns: [String: [Card]]
+    /// Left to right.
+    let columns: [ColumnCards]
     /// The agents column, newest first, without content (use read_agent_entry).
     let agents: [AgentEntrySummary]
     /// Full text of the newest handoff: where the last session left off.
     let latestHandoff: AgentEntry?
 
-    init(_ project: RepositoryWrapper, cards: [Card], agentEntries: [AgentEntry], latestHandoff: AgentEntry?, favorite: Bool) {
+    init(
+        _ project: RepositoryWrapper, columns: [BoardColumn], cards: [Card], agentEntries: [AgentEntry],
+        latestHandoff: AgentEntry?, favorite: Bool
+    ) {
         let grouped = Dictionary(grouping: cards, by: \.status)
         self.project = ProjectSummary(project, counts: grouped.mapValues(\.count), favorite: favorite)
         notes = project.notes
-        columns = Dictionary(uniqueKeysWithValues: CardStatus.allCases.map { ($0.rawValue, grouped[$0] ?? []) })
+        self.columns = columns.map { ColumnCards(key: $0.key, title: $0.title, cards: grouped[$0.key] ?? []) }
         agents = agentEntries.map(AgentEntrySummary.init)
         self.latestHandoff = latestHandoff
     }
@@ -857,6 +879,51 @@ extension MCPServer {
             destructive: true
         ),
         Tool(
+            name: "list_columns",
+            title: "List board columns",
+            description: "Lists the board's columns left to right (shared by every project): key, title, color.",
+            properties: [:],
+            required: [],
+            readOnly: true
+        ),
+        Tool(
+            name: "add_column",
+            title: "Add board column",
+            description: """
+                Adds a column to every project's board. Its key is derived from the title (e.g. 'Release Notes' → \
+                release_notes) and stays when the column is renamed.
+                """,
+            properties: [
+                "title": ["type": "string"],
+                "color": colorProperty,
+                "index": ["type": "integer", "description": "Position from the left (0 = first). Defaults to the end."]
+            ],
+            required: ["title"]
+        ),
+        Tool(
+            name: "update_column",
+            title: "Update board column",
+            description: "Renames, recolors and/or moves a column. Its key stays.",
+            properties: [
+                "column": columnProperty,
+                "title": ["type": "string"],
+                "color": colorProperty,
+                "index": ["type": "integer", "description": "New position from the left (0 = first)."]
+            ],
+            required: ["column"]
+        ),
+        Tool(
+            name: "delete_column",
+            title: "Delete board column",
+            description: """
+                Deletes an empty column. issues, todo and done are built in and cannot be deleted; a column that \
+                still holds cards in any project is refused.
+                """,
+            properties: ["column": columnProperty],
+            required: ["column"],
+            destructive: true
+        ),
+        Tool(
             name: "set_favorite",
             title: "Set favorite",
             description: "Adds a project to the favorites (built-in tag) or removes it.",
@@ -868,9 +935,56 @@ extension MCPServer {
         )
     ] }
 
+    private static var columnProperty: [String: Any] { [
+        "type": "string",
+        "description": "Column key as list_columns returns it, e.g. 'publishing'."
+    ] }
+    private static var colorProperty: [String: Any] { [
+        "type": "string",
+        "enum": ColumnColor.allCases.map(\.rawValue),
+        "description": "Column tint."
+    ] }
+
     private static var agentKindProperty: [String: Any] { [
         "type": "string",
         "enum": AgentEntryKind.allCases.map(\.rawValue),
         "description": "handoff (default on create), plan, status, report or note."
     ] }
+}
+
+// MARK: - Column tools
+
+extension MCPServer {
+    /// list_columns, add_column, update_column and delete_column.
+    fileprivate func runColumnTool(_ name: String, _ arguments: Arguments) throws -> String {
+        switch name {
+        case "list_columns":
+            return try encode(try store.columns())
+
+        case "add_column":
+            return try encode(try store.addColumn(
+                title: try arguments.requiredString("title"),
+                color: try arguments.color("color") ?? .gray,
+                at: arguments.int("index").map(Int.init)
+            ))
+
+        case "update_column":
+            let key = CardStatus(rawValue: try arguments.requiredString("column"))
+            var column = try store.updateColumn(key, title: arguments.string("title"), color: try arguments.color("color"))
+            if let index = arguments.int("index") {
+                try store.moveColumn(key, to: Int(index))
+                column = try store.column(key)
+            }
+            return try encode(column)
+
+        case "delete_column":
+            let key = CardStatus(rawValue: try arguments.requiredString("column"))
+            let title = try store.column(key).title
+            try store.deleteColumn(key)
+            return "Deleted column '\(title)'."
+
+        default:
+            throw CockpitError.invalidInput("Unknown tool \(name)")
+        }
+    }
 }

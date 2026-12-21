@@ -24,6 +24,10 @@ struct ProjectDetailView: View {
     @State private var isSyncing = false
     @State private var isImportingIssues = false
     @State private var errorMessage: String?
+    /// The "New Column" prompt and the column being renamed, with the title being typed.
+    @State private var isAddingColumn = false
+    @State private var renamingColumn: BoardColumn?
+    @State private var columnTitle = ""
 
     @AppStorage(BoardSettings.openEditorAfterAddKey)
     private var openEditorAfterAdd = true
@@ -79,6 +83,7 @@ struct ProjectDetailView: View {
         .onChange(of: dataStore.revision) { loadCards() }
         .task(id: repositoryID) { await syncIssues(silently: true) }
         .sheet(item: $editingCard, onDismiss: { isBoardFocused = true }, content: editor)
+        .modifier(columnPrompts)
         .sheet(item: $viewingEntry) { entry in
             AgentEntryDetailView(
                 entry: entry,
@@ -95,17 +100,18 @@ struct ProjectDetailView: View {
         GeometryReader { proxy in
             // Columns share the window width and only scroll once they would get narrower than 240 pt.
             // The agents column comes after the card columns.
-            let statuses = visibleStatuses
-            let columnCount = statuses.count + 1
+            let columns = visibleColumns
+            let columnCount = columns.count + 1
             let spacing: CGFloat = 12
             let available = proxy.size.width - 32 - spacing * CGFloat(columnCount - 1)
             let columnWidth = max(240, available / CGFloat(columnCount))
 
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: spacing) {
-                    ForEach(statuses) { status in
+                    ForEach(columns) { column in
+                        let status = column.key
                         BoardColumnView(
-                            status: status,
+                            column: column,
                             cards: cards.filter { $0.status == status },
                             width: columnWidth,
                             selectedCardID: selectedCardID,
@@ -118,8 +124,14 @@ struct ProjectDetailView: View {
                                 selectedCardID = card.id
                                 isBoardFocused = true
                                 editingCard = CardEditRequest(card: card)
-                            }
+                            },
+                            columnActions: columnActions(for: column)
                         )
+                    }
+
+                    AddColumnButton {
+                        columnTitle = ""
+                        isAddingColumn = true
                     }
 
                     AgentColumnView(
@@ -288,14 +300,78 @@ struct ProjectDetailView: View {
     }
 }
 
+// MARK: - Columns
+
+extension ProjectDetailView {
+
+    /// The "New Column" and "Rename Column" prompts.
+    private var columnPrompts: some ViewModifier {
+        ColumnPrompts(
+            isAdding: $isAddingColumn,
+            isRenaming: isRenamingColumn,
+            title: $columnTitle,
+            onAdd: { addColumn(columnTitle) },
+            onRename: { if let column = renamingColumn { updateColumn(column.key, title: columnTitle) } }
+        )
+    }
+
+    private var isRenamingColumn: Binding<Bool> {
+        Binding(get: { renamingColumn != nil }, set: { if !$0 { renamingColumn = nil } })
+    }
+
+    private func columnActions(for column: BoardColumn) -> ColumnActions {
+        let all = dataStore.columns.map(\.key)
+        let index = all.firstIndex(of: column.key) ?? 0
+        return ColumnActions(
+            rename: {
+                columnTitle = column.title
+                renamingColumn = column
+            },
+            recolor: { updateColumn(column.key, color: $0) },
+            moveLeft: index > 0 ? { moveColumn(column.key, to: index - 1) } : nil,
+            moveRight: index < all.count - 1 ? { moveColumn(column.key, to: index + 1) } : nil,
+            delete: column.isProtected ? nil : { deleteColumn(column.key) }
+        )
+    }
+
+    private func addColumn(_ title: String) {
+        changeColumns { _ = try dataStore.store.addColumn(title: title) }
+    }
+
+    private func updateColumn(_ key: CardStatus, title: String? = nil, color: ColumnColor? = nil) {
+        changeColumns { _ = try dataStore.store.updateColumn(key, title: title, color: color) }
+    }
+
+    private func moveColumn(_ key: CardStatus, to index: Int) {
+        changeColumns { try dataStore.store.moveColumn(key, to: index) }
+    }
+
+    private func deleteColumn(_ key: CardStatus) {
+        changeColumns { try dataStore.store.deleteColumn(key) }
+    }
+
+    private func changeColumns(_ change: () throws -> Void) {
+        do {
+            try change()
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        dataStore.reload()
+    }
+}
+
 // MARK: - Keyboard and menu commands
 
 extension ProjectDetailView {
-    /// The "GitHub Issues" column: for projects on GitHub, and wherever it still holds cards.
-    var visibleStatuses: [CardStatus] {
+    /// Every column, except "GitHub Issues" where it is pointless: it shows for projects on GitHub
+    /// and wherever it still holds cards.
+    var visibleColumns: [BoardColumn] {
         let showsIssues = wrapper?.githubFullName != nil || cards.contains { $0.status == .issues }
-        return CardStatus.allCases.filter { $0 != .issues || showsIssues }
+        return dataStore.columns.filter { $0.key != .issues || showsIssues }
     }
+
+    var visibleStatuses: [CardStatus] { visibleColumns.map(\.key) }
 
     /// Loads the open GitHub issues that have no card yet into the "GitHub Issues" column.
     func importIssues() async {
@@ -372,175 +448,4 @@ private struct CardEditRequest: Identifiable {
     let card: Card
     var focusesDescription = false
     var id: Int64 { card.id }
-}
-
-// MARK: - Column
-
-private struct BoardColumnView: View {
-    let status: CardStatus
-    let cards: [Card]
-    var width: CGFloat = 260
-    var selectedCardID: Int64?
-    var addField: FocusState<CardStatus?>.Binding
-    var isLoadingIssues = false
-    /// Only used by the "GitHub Issues" column.
-    var onLoadIssues: () -> Void = {}
-    let onAdd: (String) -> Void
-    /// Dropped card id and the card it was dropped onto (nil = end of column).
-    let onDrop: (Int64, Int64?) -> Void
-    let onOpen: (Card) -> Void
-
-    @State private var newTitle = ""
-    @State private var isTargeted = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Circle()
-                    .fill(status.tint)
-                    .frame(width: 8, height: 8)
-                Text(LocalizedStringKey(status.title))
-                    .font(.headline)
-                Text("\(cards.count)")
-                    .font(.caption.monospacedDigit())
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(.quaternary, in: Capsule())
-                Spacer()
-                if status == .issues {
-                    loadIssuesButton
-                }
-            }
-
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(spacing: 8) {
-                        ForEach(cards) { card in
-                            CardView(card: card, isSelected: card.id == selectedCardID)
-                                .onTapGesture { onOpen(card) }
-                                .draggable(String(card.id)) {
-                                    CardView(card: card).frame(width: 240).opacity(0.9)
-                                }
-                                .dropDestination(for: String.self) { items, _ in
-                                    guard let id = items.first.flatMap(Int64.init) else { return false }
-                                    onDrop(id, card.id)
-                                    return true
-                                }
-                        }
-
-                        if cards.isEmpty, status == .issues {
-                            Text("Load the open issues of the GitHub repository and sort them into the board.")
-                                .font(.callout)
-                                .foregroundStyle(.tertiary)
-                                .multilineTextAlignment(.center)
-                                .frame(maxWidth: .infinity, minHeight: 60)
-                                .padding(.horizontal, 8)
-                        } else if cards.isEmpty {
-                            Text("Drop cards here")
-                                .font(.callout)
-                                .foregroundStyle(.tertiary)
-                                .frame(maxWidth: .infinity, minHeight: 60)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4]))
-                                        .foregroundStyle(.quaternary)
-                                )
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
-                // Keeps the card picked with the arrow keys in view.
-                .onChange(of: selectedCardID) { _, id in
-                    guard let id, cards.contains(where: { $0.id == id }) else { return }
-                    withAnimation(CockpitTheme.Motion.fast) { proxy.scrollTo(id) }
-                }
-            }
-
-            // Cards of the issues column come from GitHub; new ones are added in the other columns.
-            if status != .issues {
-                addCardField
-            }
-        }
-        .padding(10)
-        .frame(width: width)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(
-            RoundedRectangle(cornerRadius: CockpitTheme.Metrics.cardRadius, style: .continuous)
-                .fill(isTargeted ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.035))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: CockpitTheme.Metrics.cardRadius, style: .continuous)
-                .strokeBorder(isTargeted ? Color.accentColor.opacity(0.6) : Color.primary.opacity(0.05))
-        )
-        .animation(CockpitTheme.Motion.fast, value: isTargeted)
-        .dropDestination(for: String.self) { items, _ in
-            guard let id = items.first.flatMap(Int64.init) else { return false }
-            onDrop(id, nil)
-            return true
-        } isTargeted: { isTargeted = $0 }
-    }
-
-    private var loadIssuesButton: some View {
-        Button(action: onLoadIssues) {
-            if isLoadingIssues {
-                ProgressView().controlSize(.small)
-            } else {
-                Label("Load Issues", systemImage: "arrow.down.circle")
-                    .labelStyle(.iconOnly)
-            }
-        }
-        .buttonStyle(.borderless)
-        .disabled(isLoadingIssues)
-        .help("Load the open GitHub issues that have no card yet (⌥⌘L)")
-    }
-
-    private var addCardField: some View {
-        TextField("Add card…", text: $newTitle)
-            .focused(addField, equals: status)
-            .textFieldStyle(.plain)
-            .padding(.horizontal, 12)
-            .frame(height: CockpitTheme.Metrics.controlHeight)
-            .background(Color.primary.opacity(0.06), in: Capsule())
-            .onSubmit {
-                let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !title.isEmpty else { return }
-                onAdd(title)
-                newTitle = ""
-            }
-    }
-}
-
-// MARK: - Card
-
-private struct CardView: View {
-    let card: Card
-    var isSelected = false
-
-    @State private var isHovered = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(card.title)
-                .font(.body.weight(.medium))
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            if !card.body.isEmpty {
-                Text(card.body)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(3)
-            }
-
-            if let number = card.issueNumber {
-                IssueBadge(number: number, state: card.issueState, url: card.issueURL)
-            }
-        }
-        .padding(12)
-        .glassSurface(radius: 12, isHighlighted: isHovered, isSelected: isSelected)
-        .scaleEffect(isHovered ? 1.015 : 1)
-        .contentShape(Rectangle())
-        .onHover { hovering in
-            withAnimation(CockpitTheme.Motion.fast) { isHovered = hovering }
-        }
-    }
 }
