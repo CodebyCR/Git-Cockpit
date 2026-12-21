@@ -50,6 +50,8 @@ final class AppDataStore {
     private var wrapperByPath: [String: RepositoryWrapper] = [:]
     private var tagByID: [Int64: TagModel] = [:]
     private var cardCountsByWrapper: [Int64: [CardStatus: Int]] = [:]
+    /// The board's columns, left to right (shared by every project).
+    private(set) var columns: [BoardColumn] = []
     private var agentEntryCountsByWrapper: [Int64: Int] = [:]
 
     @ObservationIgnored let store: CockpitStore
@@ -128,6 +130,7 @@ final class AppDataStore {
         )
         repositoryTagIDs = snapshot.repositoryTagIDs
         cardCountsByWrapper = snapshot.cardCounts
+        columns = snapshot.columns
         agentEntryCountsByWrapper = snapshot.agentEntryCounts
         lastDataVersion = snapshot.dataVersion
         revision += 1
@@ -335,7 +338,7 @@ final class AppDataStore {
         (try? store.search(query)) ?? SearchResults()
     }
 
-    /// Cards in Backlog, To Do and In Progress.
+    /// Cards in every column but Done.
     func openCardCount(for repository: RepositoryModel) -> Int {
         cardCounts(for: repository).filter { $0.key != .done }.values.reduce(0, +)
     }
@@ -592,5 +595,12 @@ extension AppDataStore {
         let path = repository.pathToRoot
         let containing = searchPaths.map(\.path).filter { path.hasPrefix($0 + "/") }.max { $0.count < $1.count }
         return containing ?? URL(fileURLWithPath: path).deletingLastPathComponent().deletingLastPathComponent().path
+    }
+}
+
+extension AppDataStore {
+    /// The column cards with `status` are in; nil only for a status no column has (never by the schema).
+    func column(_ status: CardStatus) -> BoardColumn? {
+        columns.first { $0.key == status }
     }
 }

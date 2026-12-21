@@ -168,7 +168,7 @@ private struct RepositoryDetails: View {
                     )
                 }
                 let counts = dataStore.cardCounts(for: repository)
-                let open = [CardStatus.backlog, .todo, .inProgress, .publishing].reduce(0) { $0 + (counts[$1] ?? 0) }
+                let open = counts.filter { $0.key != .done && $0.key != .issues }.values.reduce(0, +)
                 detailRow(
                     "Board",
                     value: open == 0 ? String(localized: "No open cards") : String(localized: "\(open) open cards"),

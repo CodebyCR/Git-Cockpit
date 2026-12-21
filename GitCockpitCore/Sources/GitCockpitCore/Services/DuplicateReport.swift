@@ -56,7 +56,7 @@ public struct DuplicateReport: Encodable, Sendable {
                     name: project.name,
                     localPath: path,
                     git: includeGitState ? GitStatus.read(at: path) : nil,
-                    cardCounts: Dictionary(uniqueKeysWithValues: CardStatus.allCases.map { ($0.rawValue, cardCounts[$0] ?? 0) }),
+                    cardCounts: Dictionary(uniqueKeysWithValues: cardCounts.map { ($0.key.rawValue, $0.value) }),
                     agentEntries: agentCounts[project.id] ?? 0,
                     hasNotes: !project.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                     tags: (tagIDs[project.id] ?? []).compactMap { tagNames[$0] }.sorted(),

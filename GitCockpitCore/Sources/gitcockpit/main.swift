@@ -362,7 +362,11 @@ do {
     }
     if !results.cards.isEmpty {
         print("Cards")
-        results.cards.forEach { print("  #\($0.id) [\($0.status.title)] \($0.title)  — \(names[$0.repositoryID] ?? "?")") }
+        let columnTitles = Dictionary(uniqueKeysWithValues: try store.columns().map { ($0.key, $0.title) })
+        results.cards.forEach { card in
+            let column = columnTitles[card.status] ?? card.status.rawValue
+            print("  #\(card.id) [\(column)] \(card.title)  — \(names[card.repositoryID] ?? "?")")
+        }
     }
     if !results.notes.isEmpty {
         print("Notes")

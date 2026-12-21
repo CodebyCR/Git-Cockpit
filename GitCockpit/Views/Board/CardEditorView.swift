@@ -59,10 +59,18 @@ struct CardEditorView: View {
                 .textFieldStyle(.roundedBorder)
                 .focused($focusedField, equals: .title)
 
+            // A menu, not segments: the user adds columns, and segments stop fitting.
             Picker("Column", selection: $status) {
-                ForEach(CardStatus.allCases) { Text(LocalizedStringKey($0.title)).tag($0) }
+                ForEach(dataStore.columns) { column in
+                    Label {
+                        Text(column.title)
+                    } icon: {
+                        Image(systemName: "circle.fill").foregroundStyle(column.color.swiftUIColor)
+                    }
+                    .tag(column.key)
+                }
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.menu)
 
             Text("Description (Markdown)")
                 .font(.caption)
@@ -189,15 +197,21 @@ struct IssueBadge: View {
     }
 }
 
-extension CardStatus {
-    var tint: Color {
+extension ColumnColor {
+    var swiftUIColor: Color {
         switch self {
-        case .issues: .purple
-        case .backlog: .gray
-        case .todo: .blue
-        case .inProgress: .orange
-        case .publishing: .pink
-        case .done: .green
+        case .gray: .gray
+        case .blue: .blue
+        case .teal: .teal
+        case .mint: .mint
+        case .green: .green
+        case .yellow: .yellow
+        case .orange: .orange
+        case .red: .red
+        case .pink: .pink
+        case .purple: .purple
+        case .indigo: .indigo
+        case .brown: .brown
         }
     }
 }

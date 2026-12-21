@@ -110,6 +110,7 @@ struct GlobalSearchView: View {
                                         CardResultRow(
                                             card: card,
                                             project: dataStore.wrapper(id: card.repositoryID)?.name,
+                                            column: dataStore.column(card.status),
                                             query: trimmedQuery
                                         )
                                     }
@@ -276,18 +277,19 @@ private struct RepositoryResultRow: View {
 private struct CardResultRow: View {
     let card: Card
     let project: String?
+    let column: BoardColumn?
     let query: String
 
     var body: some View {
         HStack(spacing: 10) {
             Circle()
-                .fill(card.status.tint)
+                .fill(column?.color.swiftUIColor ?? .gray)
                 .frame(width: 8, height: 8)
                 .frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text(highlighted(card.title, query: query)).lineLimit(1)
                 HStack(spacing: 4) {
-                    Text(card.status.title)
+                    Text(column?.title ?? card.status.rawValue)
                     if let project { Text("· \(project)") }
                     if card.hasIssue, let number = card.issueNumber { Text("· #\(number)") }
                 }

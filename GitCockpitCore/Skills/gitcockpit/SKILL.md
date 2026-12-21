@@ -6,8 +6,12 @@ description: Work with Git Cockpit, the user's repository manager with a kanban 
 # Git Cockpit
 
 Git Cockpit keeps every local clone and GitHub repository as a **project** with notes, a kanban
-board (`backlog`, `todo`, `in_progress`, `done`) and an **agents column** for files agents leave
-behind (handoffs, plans, status, reports). The app, the `gitcockpit` CLI and the MCP server share one
+board and an **agents column** for files agents leave behind (handoffs, plans, status, reports).
+The board's columns are shared by all projects and are data, not fixed: built in are `issues`,
+`backlog`, `todo`, `in_progress`, `publishing` and `done`, and `list_columns`, `add_column`,
+`update_column` and `delete_column` manage them. Put release work that happens outside the code —
+store listings, screenshots, review forms, store settings — into `publishing`. `issues`, `todo` and
+`done` carry behavior and cannot be deleted; a column with cards cannot be deleted either. The app, the `gitcockpit` CLI and the MCP server share one
 SQLite database, so anything written here shows up in the app right away.
 
 Use the MCP server `gitcockpit` (tools `mcp__gitcockpit__*`). If it is not connected, the same data is
