@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/CodebyCR/Project-Info.git",
       "state" : {
-        "branch" : "main",
-        "revision" : "be333cf65933a8fed343c1d479afc3b8c714f2de"
+        "revision" : "c25e2b9bd868155ebe825982c1b16273cadad0a4",
+        "version" : "1.0.0"
       }
     },
     {

@@ -1,13 +1,13 @@
 {
-  "originHash" : "0de0ae6f96b19f1d8eaaa9bbc5a4b2bb36f49efde3d51dd332aa73a7adc54696",
+  "originHash" : "9fc7562c5e27e9af64f955b8bd8f7e431eb80a679b5b4cddc3544974a07f4b25",
   "pins" : [
     {
       "identity" : "project-info",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/CodebyCR/Project-Info.git",
       "state" : {
-        "branch" : "main",
-        "revision" : "be333cf65933a8fed343c1d479afc3b8c714f2de"
+        "revision" : "c25e2b9bd868155ebe825982c1b16273cadad0a4",
+        "version" : "1.0.0"
       }
     },
     {
