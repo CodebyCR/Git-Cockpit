@@ -139,6 +139,9 @@ public struct DuplicateReport: Encodable, Sendable {
                 result.append("local branch \(fields[0]) has no remote")
             } else if fields[2].contains("ahead") {
                 result.append("branch \(fields[0]) has unpushed commits \(fields[2])")
+            } else if fields[2].contains("gone") {
+                // Nothing left to compare with: its commits may exist only here.
+                result.append("branch \(fields[0]) was deleted on the remote, unpushed commits unknown")
             }
         }
         if let stashes = git.run("stash", "list"), !stashes.isEmpty {
