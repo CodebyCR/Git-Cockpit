@@ -26,6 +26,9 @@ gitcockpit clone owner/repo --into ~/Code         # git clone, then add (also fu
 gitcockpit move <project> <folder> [--name <new>] # move and/or rename a clone; board, notes and tags follow
 gitcockpit duplicates [project]                   # clones of the same upstream: state, which to keep, which can go
 gitcockpit duplicates --json                      # same as JSON (add --no-git to skip the git calls)
+gitcockpit prune-branches [project]               # local branches already merged; --delete removes them
+gitcockpit sort-by-language <root>                # plan for one folder per language; --apply moves the clones
+gitcockpit auto-tags                              # update the automatic tags (Latest, Stale, …)
 gitcockpit agents <project>                       # the agents column: handoffs, plans, status, reports
 gitcockpit agents show <id>                       # one entry with its content
 gitcockpit favorite <project> [--off]             # add to / remove from the favorites
@@ -36,7 +39,7 @@ gitcockpit mcp                                    # MCP server, same as gitcockp
 ```
 
 A path becomes a location in the app unless an existing location already contains it.
-The app picks up the change within two seconds and rescans.
+The app notices the change and rescans.
 Folders with build output and dependency checkouts (`SourcePackages`, Xcode derived data,
 `node_modules`, `Pods`, `Carthage`, `.build`, …) are skipped.
 
@@ -44,7 +47,8 @@ Folders with build output and dependency checkouts (`SourcePackages`, Xcode deri
 and shows branch, HEAD commit, last commit, ahead/behind of the tracking branch and uncommitted changes.
 It recommends the clone to keep (board data first, then local work, then the newest commit) and marks
 clones as safe to remove only if deleting them loses nothing: no uncommitted changes, no unpushed commits
-on any branch, no stashes, no cards, notes or agent entries.
+on any branch, no branch whose remote branch is missing or deleted, no stashes, no cards, notes or
+agent entries.
 
 ## Agents column
 
@@ -82,24 +86,32 @@ Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json
 
 | Tool | Purpose |
 | --- | --- |
-| `list_projects` | All projects with card counts (optional `query` filter) |
+| `list_projects` | All projects with card counts (optional `query` filter, `favorites_only`) |
 | `get_project` | Notes and cards of a project, grouped by column |
-| `add_card` | New card (`backlog`, `todo`, `in_progress`, `done`) |
+| `add_card` | New card, in any column (see `list_columns`) |
 | `update_card` | Change title/body/column/position. Moving a linked card into or out of `done` closes or reopens the issue |
 | `delete_card` | Delete a card (the issue stays) |
 | `set_project_notes` | Replace or append project notes |
 | `create_issue_from_card` | Create a GitHub issue from a card and link it |
 | `sync_issue_status` | Pull the issue state from GitHub: closed issues move the card to `done`, reopened issues move it to `todo` |
+| `import_issues` | Load the open GitHub issues that have no card yet into the `issues` column |
+| `list_columns` | The board's columns, left to right (shared by every project) |
+| `add_column` | Add a column to every board |
+| `update_column` | Rename, recolor or move a column; its key stays |
+| `delete_column` | Delete an empty column (`issues`, `todo` and `done` are protected) |
 | `search` | Search project names, paths, GitHub names, cards and notes |
 | `find_duplicates` | Repositories cloned more than once (optionally for one `project`): git state per clone, `diverged`, `recommended_keep`, `safe_to_remove` + `blockers`, `advice` |
 | `add_repository` | Register a local repository or a folder with repositories |
 | `move_repository` | Move a local clone into another folder and/or rename it (`name`); the project follows and its GitHub repository is read again from `origin` |
+| `sort_repositories_by_language` | Plan moving clones into one folder per main language; moves them only with `apply` |
+| `prune_merged_branches` | List local branches already in the main branch; deletes them only with `delete` |
 | `write_agent_entry` | Store a handoff, plan, status, report or note in the agents column (or update one via `entry_id`) |
 | `list_agent_entries` | The agents column of a project, optionally filtered by kind or card |
 | `read_agent_entry` | One entry with its full content |
 | `delete_agent_entry` | Remove an entry |
 | `set_favorite` | Add a project to the favorites (built-in tag) or remove it |
-| `project_stats` | Language shares, lines per language (code/comment/blank), largest files, TODOs, git summary and optional growth history (via Project-Info, `~/Code/Project-Info`) |
+| `refresh_auto_tags` | Recompute the automatic tags from the commit activity |
+| `project_stats` | Language shares, lines per language (code/comment/blank), largest files, TODOs, git summary and optional growth history (via [Project-Info](https://github.com/CodebyCR/Project-Info)) |
 
 Projects can be referenced by id, `owner/repo`, local path or name.
 
