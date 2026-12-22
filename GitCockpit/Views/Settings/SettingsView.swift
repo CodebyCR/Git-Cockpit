@@ -44,6 +44,9 @@ private struct GeneralSettingsView: View {
     @AppStorage(BoardSettings.openEditorAfterAddKey)
     private var openEditorAfterAdd = true
 
+    @State private var language = AppLanguage.selected()
+    @State private var relaunchError: String?
+
     private var databasePath: String { CockpitStore.defaultDatabaseURL.path }
     private let mcpCommand = "claude mcp add gitcockpit -- /path/to/gitcockpit-mcp"
 
@@ -54,6 +57,22 @@ private struct GeneralSettingsView: View {
                     ForEach(ThemeMode.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
+            }
+
+            Section("Language") {
+                Picker("Language", selection: $language) {
+                    ForEach(AppLanguage.allCases) { $0.title.tag($0) }
+                }
+                .onChange(of: language) { language.save() }
+
+                if language != AppLanguage.atLaunch {
+                    LabeledContent("The new language applies after a relaunch.") {
+                        Button("Relaunch Now", action: relaunch)
+                    }
+                }
+                if let relaunchError {
+                    Text(relaunchError).foregroundStyle(.red)
+                }
             }
 
             Section {
@@ -111,6 +130,16 @@ private struct GeneralSettingsView: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    private func relaunch() {
+        Task {
+            do {
+                try await AppLanguage.relaunchApp()
+            } catch {
+                relaunchError = error.userMessage
+            }
+        }
     }
 }
 

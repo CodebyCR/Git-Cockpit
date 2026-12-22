@@ -75,7 +75,7 @@ final class AppDataStore {
             do {
                 resolved = try CockpitStore()
             } catch {
-                openError = "Database could not be opened: \(error.localizedDescription)"
+                openError = String(localized: "Database could not be opened: \(error.userMessage)")
                 // An in-memory database cannot fail to open.
                 // swiftlint:disable:next force_try
                 resolved = try! CockpitStore.inMemory()
@@ -110,7 +110,7 @@ final class AppDataStore {
                 guard generation == reloadGeneration else { return }
                 apply(snapshot)
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = error.userMessage
             }
         }
     }
@@ -191,7 +191,7 @@ final class AppDataStore {
             do {
                 try await watcher.watch(database: database, locations: locations)
             } catch {
-                self?.errorMessage = "Watching folders failed: \(error.localizedDescription)"
+                self?.errorMessage = String(localized: "Watching folders failed: \(error.userMessage)")
             }
         }
     }
@@ -211,7 +211,7 @@ final class AppDataStore {
             try action()
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
         reload()
     }
@@ -256,7 +256,7 @@ final class AppDataStore {
             try await store.syncLocalRepositories(records)
             try await store.refreshAutoTags()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
         reload()
     }
@@ -293,7 +293,7 @@ final class AppDataStore {
             insights[result.newPath] = insights.removeValue(forKey: path)
             errorMessage = nil
         } catch {
-            errorMessage = String(localized: "Moving \(repository.displayName) failed: \(error.localizedDescription)")
+            errorMessage = String(localized: "Moving \(repository.displayName) failed: \(error.userMessage)")
         }
         // Picks up a new location and rescans; the watcher would notice too, but later.
         reload()
@@ -544,7 +544,7 @@ extension AppDataStore {
         do {
             insights[path] = try await ProjectInsights.report(at: path)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 }
@@ -577,7 +577,7 @@ extension AppDataStore {
         do {
             if try await store.refreshAutoTags() { reload() }
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 

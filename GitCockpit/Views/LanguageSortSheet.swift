@@ -205,7 +205,7 @@ struct LanguageSortSheet: View {
             // Moving is opt-in: only a single repository (e.g. "Sort into Language Folder…") is ticked.
             selected = movable.count == 1 ? Set(movable.map(\.path)) : []
         } catch {
-            dataStore.errorMessage = error.localizedDescription
+            dataStore.errorMessage = error.userMessage
         }
     }
 
@@ -222,7 +222,7 @@ struct LanguageSortSheet: View {
             }.value
             selected = []
         } catch {
-            dataStore.errorMessage = error.localizedDescription
+            dataStore.errorMessage = error.userMessage
         }
         dataStore.reload()
         await dataStore.refreshRepositories()

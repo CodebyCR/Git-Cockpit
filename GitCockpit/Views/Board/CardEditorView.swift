@@ -159,7 +159,7 @@ struct CardEditorView: View {
             dismiss()
         } catch {
             dataStore.reload()
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 
@@ -170,7 +170,7 @@ struct CardEditorView: View {
             onFinish(nil)
             dismiss()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 }

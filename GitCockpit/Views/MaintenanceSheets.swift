@@ -185,7 +185,7 @@ struct MergedBranchesSheet: View {
             // Deleting is opt-in: only a single branch is ticked for you.
             selected = allKeys.count == 1 ? allKeys : []
         } catch {
-            dataStore.errorMessage = error.localizedDescription
+            dataStore.errorMessage = error.userMessage
         }
     }
 

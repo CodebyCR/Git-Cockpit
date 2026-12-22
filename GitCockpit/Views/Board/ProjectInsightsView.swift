@@ -71,32 +71,34 @@ private struct InsightsContent: View {
         let commentRatio = total.code + total.comment > 0
             ? Double(total.comment) / Double(total.code + total.comment)
             : 0
-        let range = report.git?.firstCommitDate.map { "since \($0.formatted(date: .abbreviated, time: .omitted))" }
+        let range = report.git?.firstCommitDate.map {
+            String(localized: "since \($0.formatted(date: .abbreviated, time: .omitted))")
+        }
         let size = ByteCountFormatter.string(fromByteCount: Int64(report.totalBytes), countStyle: .file)
         return HStack(spacing: 12) {
             MetricTile(
                 title: "Lines of code",
                 value: total.code.formatted(),
-                detail: "\(total.total.formatted()) in total"
+                detail: String(localized: "\(total.total.formatted()) in total")
             )
             MetricTile(title: "Files", value: report.totalFiles.formatted(), detail: size)
             MetricTile(
                 title: "Comments",
                 value: commentRatio.formatted(.percent.precision(.fractionLength(1))),
-                detail: "\(total.comment.formatted()) lines"
+                detail: String(localized: "\(total.comment.formatted()) lines")
             )
             if let git = report.git {
                 MetricTile(title: "Commits", value: git.commitCount.formatted(), detail: range ?? "")
                 MetricTile(
                     title: "Uncommitted",
                     value: git.uncommittedChanges.formatted(),
-                    detail: git.branch.map { "on \($0)" } ?? ""
+                    detail: git.branch.map { String(localized: "on \($0)") } ?? ""
                 )
             }
             MetricTile(
                 title: "TODO / FIXME",
                 value: report.todos.count.formatted(),
-                detail: report.todos.isEmpty ? "nothing open" : "open markers"
+                detail: report.todos.isEmpty ? String(localized: "nothing open") : String(localized: "open markers")
             )
         }
     }
@@ -110,7 +112,7 @@ private struct LanguageShareCard: View {
     let colors: [String: Color]
 
     var body: some View {
-        InsightCard(title: "Languages", subtitle: "by file size, like GitHub") {
+        InsightCard(title: "Languages", subtitle: String(localized: "by file size, like GitHub")) {
             if shares.isEmpty {
                 Text("No source files recognized.").foregroundStyle(.secondary)
             } else {
@@ -147,7 +149,7 @@ private struct LinesPerLanguageCard: View {
     }
 
     private static func summary(of lines: LineCounts) -> String {
-        "\(lines.code) code · \(lines.comment) comments · \(lines.blank) blank"
+        String(localized: "\(lines.code) code · \(lines.comment) comments · \(lines.blank) blank")
     }
 
     var body: some View {
@@ -195,7 +197,8 @@ private struct GrowthCard: View {
         guard let first = history.points.first, let last = history.points.last else { return nil }
         let change = last.lines - first.lines
         let since = first.date.formatted(date: .abbreviated, time: .omitted)
-        return "\(change >= 0 ? "+" : "")\(change.formatted()) lines since \(since)"
+        let signed = change.formatted(.number.sign(strategy: .always(includingZero: true)))
+        return String(localized: "\(signed) lines since \(since)")
     }
 
     var body: some View {

@@ -103,7 +103,7 @@ struct NavigationManagerView: View {
                     Label(tag.name, systemImage: tag.autoTag?.systemImage ?? "tag")
                         .badge(dataStore.usageCount(of: tag))
                         .tag(SidebarSelection.tag(tag.id))
-                        .help(tag.autoTag?.explanation ?? "")
+                        .help(tag.autoTag?.help ?? "")
                 }
 
                 Label("GitHub", systemImage: "cloud")

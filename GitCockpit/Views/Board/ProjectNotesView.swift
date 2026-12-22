@@ -48,7 +48,7 @@ struct ProjectNotesView: View {
             lastSaved = text
             dataStore.reload()
         } catch {
-            dataStore.errorMessage = error.localizedDescription
+            dataStore.errorMessage = error.userMessage
         }
     }
 }
