@@ -248,7 +248,7 @@ struct ProjectDetailView: View {
         do {
             try dataStore.store.deleteAgentEntry(id: entry.id)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
         dataStore.reload()
     }
@@ -262,7 +262,7 @@ struct ProjectDetailView: View {
                 editingCard = CardEditRequest(card: card, focusesDescription: true)
             }
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 
@@ -278,7 +278,7 @@ struct ProjectDetailView: View {
                 try await dataStore.issues.moveCard(cardID, to: status, index: index)
                 errorMessage = nil
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = error.userMessage
             }
             dataStore.reload()
         }
@@ -294,7 +294,7 @@ struct ProjectDetailView: View {
         do {
             try await dataStore.issues.syncIssueStates(repositoryID: repositoryID)
         } catch {
-            if !silently { errorMessage = error.localizedDescription }
+            if !silently { errorMessage = error.userMessage }
         }
         dataStore.reload()
     }
@@ -355,7 +355,7 @@ extension ProjectDetailView {
             try change()
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
         dataStore.reload()
     }
@@ -382,7 +382,7 @@ extension ProjectDetailView {
             try await dataStore.issues.importOpenIssues(repositoryID: repositoryID)
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
         dataStore.reload()
     }

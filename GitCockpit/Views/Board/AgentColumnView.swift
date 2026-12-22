@@ -129,7 +129,7 @@ struct AgentKindBadge: View {
     let kind: AgentEntryKind
 
     var body: some View {
-        Label(LocalizedStringKey(kind.title), systemImage: kind.systemImage)
+        Label(kind.localizedTitle, systemImage: kind.systemImage)
             .font(.caption2.weight(.semibold))
             .foregroundStyle(kind.tint)
             .padding(.horizontal, 6)

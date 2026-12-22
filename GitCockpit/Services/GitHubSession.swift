@@ -83,7 +83,7 @@ final class GitHubSession {
             } catch is CancellationError {
                 state = .signedOut
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = error.userMessage
                 state = .signedOut
             }
         }
@@ -118,9 +118,9 @@ final class GitHubSession {
             errorMessage = nil
         } catch GitHubAPIError.unauthorized {
             signOut()
-            errorMessage = GitHubAPIError.unauthorized.localizedDescription
+            errorMessage = GitHubAPIError.unauthorized.userMessage
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 
@@ -152,12 +152,12 @@ final class GitHubSession {
         } catch GitHubAPIError.unauthorized {
             keychain.delete()
             canRetryStoredToken = false
-            errorMessage = GitHubAPIError.unauthorized.localizedDescription
+            errorMessage = GitHubAPIError.unauthorized.userMessage
             state = .signedOut
         } catch {
             // Keep the stored token on network errors so a later retry works.
             canRetryStoredToken = keychain.read() != nil
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
             state = .signedOut
         }
     }

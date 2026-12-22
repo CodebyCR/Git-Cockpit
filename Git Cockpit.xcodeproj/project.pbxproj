@@ -35,8 +35,10 @@
 		8E55E37B2BF6A26E000990AD /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = 8E55E37A2BF6A26E000990AD /* README.md */; };
 		8E5829132B9783AE00F6D0E7 /* .gitignore in Resources */ = {isa = PBXBuildFile; fileRef = 8E5829122B9783AE00F6D0E7 /* .gitignore */; };
 		8E5829162B978A5F00F6D0E7 /* ThemeMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E5829152B978A5F00F6D0E7 /* ThemeMode.swift */; };
+		A1C0DE00000000000000B001 /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE00000000000000F001 /* AppLanguage.swift */; };
 		8E60E39F2C1B6FC0004B5567 /* FilePathExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E60E39E2C1B6FC0004B5567 /* FilePathExtension.swift */; };
 		8E60E3A12C1B7020004B5567 /* URLExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E60E3A02C1B7020004B5567 /* URLExtension.swift */; };
+		A1C0DE00000000000000B002 /* UserMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE00000000000000F002 /* UserMessage.swift */; };
 		8E60E3A52C1B8067004B5567 /* ReadMe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E60E3A42C1B8067004B5567 /* ReadMe.swift */; };
 		8E6574EA2AE16BD90047ACFD /* NavigationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E6574E92AE16BD90047ACFD /* NavigationManager.swift */; };
 		8E75DAF02BE809BF00462F91 /* .gitattributes in Resources */ = {isa = PBXBuildFile; fileRef = 8E75DAEF2BE809BF00462F91 /* .gitattributes */; };
@@ -53,6 +55,8 @@
 		8EC46E152A23821500F3AF79 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8EC46E142A23821500F3AF79 /* Assets.xcassets */; };
 		8EC46E192A23821500F3AF79 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8EC46E182A23821500F3AF79 /* Preview Assets.xcassets */; };
 		8EC46E232A23821500F3AF79 /* GitCockpitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EC46E222A23821500F3AF79 /* GitCockpitTests.swift */; };
+		A1C0DE00000000000000B003 /* AppLanguageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE00000000000000F003 /* AppLanguageTests.swift */; };
+		A1C0DE00000000000000B004 /* AppDataStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE00000000000000F004 /* AppDataStoreTests.swift */; };
 		8EC46E2D2A23821500F3AF79 /* GitCockpitUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EC46E2C2A23821500F3AF79 /* GitCockpitUITests.swift */; };
 		8EC46E2F2A23821500F3AF79 /* GitCockpitUITestsLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EC46E2E2A23821500F3AF79 /* GitCockpitUITestsLaunchTests.swift */; };
 		8EC7026A2B08FAE300A6E2E2 /* GitHeadParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EC702692B08FAE300A6E2E2 /* GitHeadParser.swift */; };
@@ -121,8 +125,10 @@
 		8E55E37A2BF6A26E000990AD /* README.md */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		8E5829122B9783AE00F6D0E7 /* .gitignore */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = .gitignore; sourceTree = "<group>"; };
 		8E5829152B978A5F00F6D0E7 /* ThemeMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeMode.swift; sourceTree = "<group>"; };
+		A1C0DE00000000000000F001 /* AppLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguage.swift; sourceTree = "<group>"; };
 		8E60E39E2C1B6FC0004B5567 /* FilePathExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilePathExtension.swift; sourceTree = "<group>"; };
 		8E60E3A02C1B7020004B5567 /* URLExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = URLExtension.swift; sourceTree = "<group>"; };
+		A1C0DE00000000000000F002 /* UserMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserMessage.swift; sourceTree = "<group>"; };
 		8E60E3A42C1B8067004B5567 /* ReadMe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadMe.swift; sourceTree = "<group>"; };
 		8E6574E92AE16BD90047ACFD /* NavigationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationManager.swift; sourceTree = "<group>"; };
 		8E75DAEF2BE809BF00462F91 /* .gitattributes */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = .gitattributes; sourceTree = "<group>"; };
@@ -141,6 +147,8 @@
 		8EC46E182A23821500F3AF79 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
 		8EC46E1E2A23821500F3AF79 /* Git CockpitTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Git CockpitTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		8EC46E222A23821500F3AF79 /* GitCockpitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitCockpitTests.swift; sourceTree = "<group>"; };
+		A1C0DE00000000000000F003 /* AppLanguageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguageTests.swift; sourceTree = "<group>"; };
+		A1C0DE00000000000000F004 /* AppDataStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDataStoreTests.swift; sourceTree = "<group>"; };
 		8EC46E282A23821500F3AF79 /* Git CockpitUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Git CockpitUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		8EC46E2C2A23821500F3AF79 /* GitCockpitUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitCockpitUITests.swift; sourceTree = "<group>"; };
 		8EC46E2E2A23821500F3AF79 /* GitCockpitUITestsLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitCockpitUITestsLaunchTests.swift; sourceTree = "<group>"; };
@@ -232,6 +240,7 @@
 				8E2B14EC2BE6A871004FC9E6 /* FileManagerExtension.swift */,
 				8E60E39E2C1B6FC0004B5567 /* FilePathExtension.swift */,
 				8E60E3A02C1B7020004B5567 /* URLExtension.swift */,
+				A1C0DE00000000000000F002 /* UserMessage.swift */,
 			);
 			path = Extensions;
 			sourceTree = "<group>";
@@ -280,6 +289,7 @@
 			isa = PBXGroup;
 			children = (
 				8E5829152B978A5F00F6D0E7 /* ThemeMode.swift */,
+				A1C0DE00000000000000F001 /* AppLanguage.swift */,
 			);
 			path = Enumerable;
 			sourceTree = "<group>";
@@ -386,6 +396,8 @@
 				8ECB462E2B9A1014007A8956 /* Resources */,
 				8ECB462B2B9A0C19007A8956 /* Mocks */,
 				8EC46E222A23821500F3AF79 /* GitCockpitTests.swift */,
+				A1C0DE00000000000000F003 /* AppLanguageTests.swift */,
+				A1C0DE00000000000000F004 /* AppDataStoreTests.swift */,
 			);
 			path = GitCockpitTests;
 			sourceTree = "<group>";
@@ -635,7 +647,9 @@
 				8EAD4F732B06903000B18E2B /* AddPathButtonView.swift in Sources */,
 				8E8DC4C62AE68065002D2C5A /* GitConfig.swift in Sources */,
 				8E60E3A12C1B7020004B5567 /* URLExtension.swift in Sources */,
+				A1C0DE00000000000000B002 /* UserMessage.swift in Sources */,
 				8E5829162B978A5F00F6D0E7 /* ThemeMode.swift in Sources */,
+				A1C0DE00000000000000B001 /* AppLanguage.swift in Sources */,
 				8EC46E0C2A23821200F3AF79 /* GitCockpitApp.swift in Sources */,
 				8E6574EA2AE16BD90047ACFD /* NavigationManager.swift in Sources */,
 				8E8DC4C32AE67B2A002D2C5A /* SingleCellView.swift in Sources */,
@@ -677,6 +691,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				8EC46E232A23821500F3AF79 /* GitCockpitTests.swift in Sources */,
+				A1C0DE00000000000000B003 /* AppLanguageTests.swift in Sources */,
+				A1C0DE00000000000000B004 /* AppDataStoreTests.swift in Sources */,
 				8ECB462D2B9A0C46007A8956 /* GitConfigModelTests.swift in Sources */,
 				8ECB462A2B9A05CB007A8956 /* RepositoryModelTests.swift in Sources */,
 			);

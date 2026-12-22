@@ -9,7 +9,12 @@
     }
   ],
   "defaultOptions" : {
-
+    "environmentVariableEntries" : [
+      {
+        "key" : "GITCOCKPIT_DB",
+        "value" : "/tmp/GitCockpitTests/cockpit.sqlite"
+      }
+    ]
   },
   "testTargets" : [
     {

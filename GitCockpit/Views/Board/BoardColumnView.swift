@@ -150,7 +150,7 @@ struct BoardColumnView: View {
                     columnActions.recolor(color)
                 } label: {
                     Label {
-                        Text(color.rawValue.capitalized)
+                        Text(color.title)
                     } icon: {
                         Image(systemName: color == column.color ? "checkmark.circle.fill" : "circle.fill")
                             .foregroundStyle(color.swiftUIColor)
