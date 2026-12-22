@@ -16,7 +16,7 @@ let package = Package(
     ],
     dependencies: [
         // Language breakdown, lines of code, growth history (`project-info`).
-        .package(url: "https://github.com/CodebyCR/Project-Info.git", branch: "main"),
+        .package(url: "https://github.com/CodebyCR/Project-Info.git", from: "1.0.0"),
         // FSEvents-based folder watching: database changes from the CLI/MCP and repositories cloned
         // into a location show up without polling.
         .package(url: "https://github.com/CodebyCR/Swift-Hotfolder.git", from: "2.0.0"),
