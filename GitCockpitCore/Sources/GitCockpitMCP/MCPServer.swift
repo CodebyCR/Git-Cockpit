@@ -991,7 +991,7 @@ extension MCPServer {
                 "kind": [
                     "type": "string",
                     "enum": CardLinkKind.allCases.map(\.rawValue),
-                    "description": "relates (default), blocks (the card waits for the target) or part_of."
+                    "description": "relates (default), blocks (the target has to wait for the card) or part_of."
                 ]
             ],
             required: ["card_id"]

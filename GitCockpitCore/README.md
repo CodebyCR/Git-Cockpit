@@ -107,7 +107,7 @@ Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json
 | `sort_repositories_by_language` | Plan moving clones into one folder per main language; moves them only with `apply` |
 | `prune_merged_branches` | List local branches already in the main branch, with `include_remote` also merged branches on origin; deletes them only with `delete` |
 | `get_graph` | The open work as a graph (projects, open cards, tags) with edges for membership, tags, mentions in text, Swift package dependencies and card links; with `project` only its neighborhood (`depth`) |
-| `link_cards` | Link a card to another card or a project, also across projects (`relates`, `blocks`, `part_of`) |
+| `link_cards` | Link a card to another card or a project, also across projects (`relates`, `blocks`: the target waits for the card, `part_of`) |
 | `unlink_cards` | Remove a card link (`link_id` from `get_graph`) |
 | `write_agent_entry` | Store a handoff, plan, status, report or note in the agents column (or update one via `entry_id`) |
 | `list_agent_entries` | The agents column of a project, optionally filtered by kind or card |
