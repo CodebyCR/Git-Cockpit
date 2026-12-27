@@ -58,6 +58,11 @@ COMMANDS
   agents show <id>                    One agent entry with its content
   favorite <project> [--off]          Add a project to the favorites (or remove it)
   search <query> [--json]             Search projects, tags, cards and notes (#tag: tags only)
+  graph [<project>] [--depth <n>] [--all] [--json]
+                                      Open work as a graph: projects, open cards, tags; mentions,
+                                      package dependencies and card links. With a project: its
+                                      neighborhood (default depth 2). --all adds idle projects
+                                      and the automatic tags
   stats [<path|project>] [--json] [--history]
                                       Languages, lines of code and TODOs (via Project-Info)
   mcp                                 Run the MCP server on stdio (same as gitcockpit-mcp)
@@ -166,6 +171,49 @@ do {
     }
     if !delete, reports.contains(where: { !$0.branches.isEmpty }) {
         print("\nRun again with --delete to remove the listed branches.")
+    }
+}
+
+@MainActor func graph(project: String?, depth: Int, all: Bool, json: Bool) throws {
+    // A project's neighborhood includes it even if it is idle.
+    let options = ProjectGraphOptions(includeAutomaticTags: all, includeIdleRepositories: all || project != nil)
+    var graph = try store.projectGraph(options: options)
+    if let project {
+        graph = graph.neighborhood(of: ProjectGraph.repositoryNodeID(try store.findRepository(project).id), depth: depth)
+    }
+    if json { return try printJSON(graph) }
+
+    let nodes = Dictionary(uniqueKeysWithValues: graph.nodes.map { ($0.id, $0) })
+    func label(_ id: String) -> String {
+        guard let node = nodes[id] else { return id }
+        switch node.kind {
+        case .repository: return node.title
+        case .card: return "#\(node.cardID ?? 0) \(node.title)"
+        case .tag: return "#" + node.title
+        }
+    }
+    let counts = Dictionary(grouping: graph.nodes, by: \.kind).mapValues(\.count)
+    print("\(counts[.repository] ?? 0) project(s), \(counts[.card] ?? 0) open card(s), \(counts[.tag] ?? 0) tag(s)")
+
+    for project in graph.nodes where project.kind == .repository {
+        print("\n\(project.title)" + (project.githubFullName.map { "  (\($0))" } ?? ""))
+        let tags = graph.edges.filter { $0.kind == .tagged && $0.source == project.id }.map { label($0.target) }
+        if !tags.isEmpty { print("  tags: " + tags.joined(separator: " ")) }
+        let cards = graph.edges.filter { $0.kind == .belongsTo && $0.target == project.id }.map(\.source)
+        for source in [project.id] + cards {
+            let prefix = source == project.id ? "  " : "    "
+            if source != project.id { print("  • \(label(source))  [\(nodes[source]?.status?.rawValue ?? "")]") }
+            for edge in graph.edges where edge.source == source && edge.kind != .belongsTo && edge.kind != .tagged {
+                let how = switch edge.kind {
+                case .mentions: "mentions"
+                case .dependsOn: "depends on"
+                case .linked: edge.linkKind?.title ?? "linked"
+                case .belongsTo, .tagged: ""
+                }
+                let evidence = edge.evidence.map { "  (\($0))" } ?? edge.linkID.map { "  (link \($0))" } ?? ""
+                print("\(prefix)→ \(how) \(label(edge.target))\(evidence)")
+            }
+        }
     }
 }
 
@@ -479,6 +527,12 @@ do {
         let json = takeFlag("--json")
         guard !arguments.isEmpty else { fail("search needs a query", code: 64) }
         try search(arguments.joined(separator: " "), json: json)
+    case "graph":
+        let json = takeFlag("--json")
+        let all = takeFlag("--all")
+        let depth = takeOption("--depth").map { Int($0) ?? -1 } ?? 2
+        guard depth >= 0 else { fail("--depth needs a number", code: 64) }
+        try graph(project: arguments.first, depth: depth, all: all, json: json)
     case "stats":
         let json = takeFlag("--json")
         let history = takeFlag("--history")

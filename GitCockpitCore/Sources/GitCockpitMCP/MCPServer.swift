@@ -82,6 +82,12 @@ public final class MCPServer: Sendable {
     whether deleting it loses anything (safe_to_remove, blockers). Never delete a clone whose \
     safe_to_remove is not true, and ask the user before deleting anything.
 
+    Project graph: get_graph returns the open work as a network (projects, open cards, tags) with edges \
+    for card membership, tags, mentions in text (#123, "card 123", owner/repo, issue URLs, project names), \
+    Swift package dependencies and explicit card links. Call it with 'project' to see what a project's \
+    issues and cards are connected to before you work on them. link_cards records a connection the text \
+    does not show (relates, blocks, part_of); unlink_cards removes it.
+
     The prompts start_work, handoff and clean_up_duplicates describe these workflows step by step.
     """
 
@@ -320,6 +326,9 @@ public final class MCPServer: Sendable {
         case "list_columns", "add_column", "update_column", "delete_column":
             return try runColumnTool(name, arguments)
 
+        case "get_graph", "link_cards", "unlink_cards":
+            return try runGraphTool(name, arguments)
+
         case "set_favorite":
             let project = try store.findRepository(try arguments.requiredString("project"))
             let favorite = arguments.bool("favorite") ?? true
@@ -477,6 +486,15 @@ struct Arguments {
     /// A column key; whether that column exists is checked by the store, which names the known ones.
     func status(_ key: String) throws -> CardStatus? {
         string(key).map(CardStatus.init(rawValue:))
+    }
+
+    func linkKind(_ key: String) throws -> CardLinkKind? {
+        guard let raw = string(key) else { return nil }
+        guard let kind = CardLinkKind(rawValue: raw) else {
+            let allowed = CardLinkKind.allCases.map(\.rawValue).joined(separator: ", ")
+            throw CockpitError.invalidInput("Invalid link kind '\(raw)'. Allowed: \(allowed).")
+        }
+        return kind
     }
 
     func color(_ key: String) throws -> ColumnColor? {
@@ -933,6 +951,60 @@ extension MCPServer {
             destructive: true
         ),
         Tool(
+            name: "get_graph",
+            title: "Get project graph",
+            description: """
+                The open work as a graph. Nodes: projects, open cards (every column but done) and tags. Edges: \
+                belongs_to (card → project), tagged (project → tag), mentions (card or project notes → card or \
+                project they name; evidence is the matched text), depends_on (project → project its Swift \
+                package depends on; evidence is the file), linked (explicit card link; link_kind, link_id). \
+                With 'project' only its neighborhood within 'depth' steps. Projects that only share tags and have \
+                no open cards are left out unless include_idle is true.
+                """,
+            properties: [
+                "project": ["type": "string", "description": "Only the neighborhood of this project (id, owner/repo, path or name)."],
+                "depth": ["type": "integer", "description": "With 'project': steps from it, edges followed both ways. Defaults to 2."],
+                "include_automatic_tags": [
+                    "type": "boolean",
+                    "description": "Include Latest, Today's/Week's Favorite and Stale. Defaults to false."
+                ],
+                "include_idle": [
+                    "type": "boolean",
+                    "description": "Include projects without open cards that nothing names, links or depends on. Defaults to false."
+                ]
+            ],
+            required: [],
+            readOnly: true
+        ),
+        Tool(
+            name: "link_cards",
+            title: "Link card",
+            description: """
+                Links a card to another card or to a project, also of another project, so the graph shows the \
+                connection. Give either 'target_card_id' or 'target_project'. Linking the same pair with the same \
+                kind again returns the existing link.
+                """,
+            properties: [
+                "card_id": ["type": "integer", "description": "The card the link starts at."],
+                "target_card_id": ["type": "integer", "description": "The card it points to."],
+                "target_project": ["type": "string", "description": "The project it points to (id, owner/repo, path or name)."],
+                "kind": [
+                    "type": "string",
+                    "enum": CardLinkKind.allCases.map(\.rawValue),
+                    "description": "relates (default), blocks (the card waits for the target) or part_of."
+                ]
+            ],
+            required: ["card_id"]
+        ),
+        Tool(
+            name: "unlink_cards",
+            title: "Remove card link",
+            description: "Removes a link made with link_cards. get_graph lists links as 'linked' edges with their link_id.",
+            properties: ["link_id": ["type": "integer"]],
+            required: ["link_id"],
+            destructive: true
+        ),
+        Tool(
             name: "set_favorite",
             title: "Set favorite",
             description: "Adds a project to the favorites (built-in tag) or removes it.",
@@ -959,6 +1031,54 @@ extension MCPServer {
         "enum": AgentEntryKind.allCases.map(\.rawValue),
         "description": "handoff (default on create), plan, status, report or note."
     ] }
+}
+
+// MARK: - Graph tools
+
+extension MCPServer {
+    /// get_graph, link_cards and unlink_cards.
+    fileprivate func runGraphTool(_ name: String, _ arguments: Arguments) throws -> String {
+        switch name {
+        case "get_graph":
+            let options = ProjectGraphOptions(
+                includeAutomaticTags: arguments.bool("include_automatic_tags") ?? false,
+                includeIdleRepositories: arguments.bool("include_idle") ?? false
+            )
+            var graph = try store.projectGraph(options: options)
+            if let reference = arguments.string("project") {
+                let project = try store.findRepository(reference)
+                let depth = Int(arguments.int("depth") ?? 2)
+                guard depth >= 0 else { throw CockpitError.invalidInput("'depth' must not be negative.") }
+                let id = ProjectGraph.repositoryNodeID(project.id)
+                if graph.node(id) == nil {
+                    // An idle project is not in the default graph; take it from the full one.
+                    var full = options
+                    full.includeIdleRepositories = true
+                    graph = try store.projectGraph(options: full)
+                }
+                graph = graph.neighborhood(of: id, depth: depth)
+            }
+            return try encode(graph)
+
+        case "link_cards":
+            let targetProject = try arguments.string("target_project").map { try store.findRepository($0).id }
+            let link = try store.addCardLink(
+                from: try arguments.requiredInt("card_id"),
+                toCard: arguments.int("target_card_id"),
+                toRepository: targetProject,
+                kind: try arguments.linkKind("kind") ?? .relates
+            )
+            return try encode(link)
+
+        case "unlink_cards":
+            let id = try arguments.requiredInt("link_id")
+            try store.deleteCardLink(id: id)
+            return "Deleted link #\(id)."
+
+        default:
+            throw CockpitError.invalidInput("Unknown tool \(name)")
+        }
+    }
 }
 
 // MARK: - Column tools
