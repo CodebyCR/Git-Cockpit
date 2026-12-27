@@ -335,7 +335,9 @@ public final class MCPServer: Sendable {
     /// `prune_merged_branches`: lists merged branches, deletes them with `delete: true`.
     private func pruneMergedBranches(_ arguments: Arguments) async throws -> String {
         var reports = try await store.mergedBranchReports(
-            project: arguments.string("project"), fetch: arguments.bool("fetch") ?? false
+            project: arguments.string("project"),
+            fetch: arguments.bool("fetch") ?? false,
+            includeRemote: arguments.bool("include_remote") ?? false
         )
         if arguments.bool("delete") ?? false {
             let names = arguments.stringArray("branches")
@@ -796,16 +798,23 @@ extension MCPServer {
             description: """
                 Finds local branches that are already in the main branch (origin/HEAD, main or master): merged \
                 normally or with "Squash and merge". The checked-out branch and main/master/develop are never \
-                touched. Without 'delete' it only lists them; with 'delete: true' it deletes them locally \
-                (remote branches stay). Without 'project' it checks every local repository.
+                touched. Without 'delete' it only lists them; with 'delete: true' it deletes them locally. \
+                With 'include_remote: true' merged branches on origin are listed and deleted too (git push \
+                origin --delete): the remote twin of a local branch (as 'remote_ref', only if it is merged \
+                itself) and remote-only branches (is_local false, name 'origin/<branch>'). Without 'project' \
+                it checks every local repository.
                 """,
             properties: [
                 "project": ["type": "string", "description": "Only this project (id, owner/repo, path or name)."],
                 "fetch": ["type": "boolean", "description": "git fetch --prune first, so merges on GitHub are known. Defaults to false."],
                 "delete": ["type": "boolean", "description": "Delete the merged branches. Defaults to false (list only)."],
+                "include_remote": [
+                    "type": "boolean",
+                    "description": "Also list and delete merged branches on origin. Defaults to false (local only)."
+                ],
                 "branches": [
                     "type": "array", "items": ["type": "string"],
-                    "description": "With 'delete': only these branch names. Defaults to all merged branches."
+                    "description": "With 'delete': only these branch names as listed ('origin/<branch>' for remote-only ones). Defaults to all merged branches."
                 ]
             ],
             required: [],
