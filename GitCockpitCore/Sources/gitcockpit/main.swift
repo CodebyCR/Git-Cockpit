@@ -467,6 +467,12 @@ do {
             .map { String($0).leftPadded(to: 9) }
         print("  \(name)\(columns.joined(separator: ""))")
     }
+    if let hotspots = report.hotspots, !hotspots.isEmpty {
+        print("\n  Changes      Code  Hotspot")
+        for hotspot in hotspots {
+            print("  \(String(hotspot.commits).leftPadded(to: 7)) \(String(hotspot.codeLines).leftPadded(to: 9))  \(hotspot.path)")
+        }
+    }
 }
 
 extension String {
