@@ -43,7 +43,15 @@ struct GraphSceneView: View {
             } update: { _ in
                 scene.update(content, camera: camera, highlighted: highlighted, radius: model.radius(of:))
             }
-            .overlay { GraphLabels(model: model).allowsHitTesting(false) }
+            .overlay {
+                // The accessibility elements belong here and not on the RealityView: accessibilityChildren
+                // creates its view a second time, and that copy would take the scene's entities away.
+                GraphLabels(model: model)
+                    .allowsHitTesting(false)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Project graph")
+                    .accessibilityChildren { accessibleNodes }
+            }
             .contentShape(Rectangle())
             .gesture(dragGesture)
             .simultaneousGesture(pinchGesture)
@@ -75,9 +83,6 @@ struct GraphSceneView: View {
         .focusEffectDisabled()
         .focused($isFocused)
         .onKeyPress(phases: [.down, .repeat], action: handleKey)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Project graph")
-        .accessibilityChildren { accessibleNodes }
     }
 
     /// The scene is a picture; VoiceOver gets its nodes as buttons with their number of connections.
