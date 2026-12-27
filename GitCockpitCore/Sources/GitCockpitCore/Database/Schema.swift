@@ -157,6 +157,26 @@ enum Schema {
         DROP TABLE card;
         ALTER TABLE card_new RENAME TO card;
         CREATE INDEX card_board ON card (repository_id, status, position);
+        """,
+        // v5: explicit links from a card to another card or to a project, possibly of another project
+        // ("relates to", "blocks", "part of"). They are edges of the project graph. A table rebuild of
+        // `card` must keep them (see `rebuildsTables`).
+        """
+        CREATE TABLE card_link (
+            id                    INTEGER PRIMARY KEY,
+            card_id               INTEGER NOT NULL REFERENCES card(id) ON DELETE CASCADE,
+            target_card_id        INTEGER REFERENCES card(id) ON DELETE CASCADE,
+            target_repository_id  INTEGER REFERENCES repository_wrapper(id) ON DELETE CASCADE,
+            kind                  TEXT NOT NULL CHECK (kind IN ('relates', 'blocks', 'part_of')),
+            created_at            REAL NOT NULL,
+            CHECK ((target_card_id IS NULL) != (target_repository_id IS NULL)),
+            CHECK (target_card_id IS NULL OR target_card_id != card_id)
+        );
+
+        CREATE UNIQUE INDEX card_link_unique
+            ON card_link (card_id, IFNULL(target_card_id, 0), IFNULL(target_repository_id, 0), kind);
+        CREATE INDEX card_link_target_card ON card_link (target_card_id);
+        CREATE INDEX card_link_target_repository ON card_link (target_repository_id);
         """
     ]
 

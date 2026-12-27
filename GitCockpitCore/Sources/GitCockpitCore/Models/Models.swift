@@ -129,6 +129,40 @@ public struct Card: Identifiable, Hashable, Codable, Sendable {
     public var hasIssue: Bool { issueNumber != nil }
 }
 
+// MARK: - Card links
+
+/// How a card relates to the card or project it links to.
+public enum CardLinkKind: String, CaseIterable, Codable, Sendable, Identifiable {
+    /// The two belong together (background, same topic).
+    case relates
+    /// This card has to wait for the target.
+    case blocks
+    /// This card is a piece of the target.
+    case partOf = "part_of"
+
+    public var id: Self { self }
+
+    public var title: String {
+        switch self {
+        case .relates: "relates to"
+        case .blocks: "blocks"
+        case .partOf: "part of"
+        }
+    }
+}
+
+/// An explicit link from a card to another card or to a project, possibly of another project.
+public struct CardLink: Identifiable, Hashable, Codable, Sendable {
+    public let id: Int64
+    public let cardID: Int64
+    /// Set when the link points at a card; then `targetRepositoryID` is nil.
+    public let targetCardID: Int64?
+    /// Set when the link points at a project; then `targetCardID` is nil.
+    public let targetRepositoryID: Int64?
+    public let kind: CardLinkKind
+    public let createdAt: Date
+}
+
 // MARK: - Agents column
 
 /// What an agent left on the board.

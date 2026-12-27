@@ -26,7 +26,7 @@ gitcockpit clone owner/repo --into ~/Code         # git clone, then add (also fu
 gitcockpit move <project> <folder> [--name <new>] # move and/or rename a clone; board, notes and tags follow
 gitcockpit duplicates [project]                   # clones of the same upstream: state, which to keep, which can go
 gitcockpit duplicates --json                      # same as JSON (add --no-git to skip the git calls)
-gitcockpit prune-branches [project]               # local branches already merged; --delete removes them
+gitcockpit prune-branches [project]               # local branches already merged; --remote adds origin, --delete removes them
 gitcockpit sort-by-language <root>                # plan for one folder per language; --apply moves the clones
 gitcockpit auto-tags                              # update the automatic tags (Latest, Stale, …)
 gitcockpit agents <project>                       # the agents column: handoffs, plans, status, reports
@@ -34,6 +34,7 @@ gitcockpit agents show <id>                       # one entry with its content
 gitcockpit favorite <project> [--off]             # add to / remove from the favorites
 gitcockpit stats [path|project] [--history]       # languages, lines of code, TODOs (Project-Info), --json for all data
 gitcockpit search coffee                          # projects, cards and notes
+gitcockpit graph [project] [--depth 2] [--json]   # open work as a graph: mentions, package dependencies, card links
 gitcockpit list [filter] [--json]
 gitcockpit mcp                                    # MCP server, same as gitcockpit-mcp
 ```
@@ -104,7 +105,10 @@ Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json
 | `add_repository` | Register a local repository or a folder with repositories |
 | `move_repository` | Move a local clone into another folder and/or rename it (`name`); the project follows and its GitHub repository is read again from `origin` |
 | `sort_repositories_by_language` | Plan moving clones into one folder per main language; moves them only with `apply` |
-| `prune_merged_branches` | List local branches already in the main branch; deletes them only with `delete` |
+| `prune_merged_branches` | List local branches already in the main branch, with `include_remote` also merged branches on origin; deletes them only with `delete` |
+| `get_graph` | The open work as a graph (projects, open cards, tags) with edges for membership, tags, mentions in text, Swift package dependencies and card links; with `project` only its neighborhood (`depth`) |
+| `link_cards` | Link a card to another card or a project, also across projects (`relates`, `blocks`, `part_of`) |
+| `unlink_cards` | Remove a card link (`link_id` from `get_graph`) |
 | `write_agent_entry` | Store a handoff, plan, status, report or note in the agents column (or update one via `entry_id`) |
 | `list_agent_entries` | The agents column of a project, optionally filtered by kind or card |
 | `read_agent_entry` | One entry with its full content |

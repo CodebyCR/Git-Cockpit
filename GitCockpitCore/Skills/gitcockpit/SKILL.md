@@ -1,6 +1,6 @@
 ---
 name: gitcockpit
-description: Work with Git Cockpit, the user's repository manager with a kanban board per project. Use when the user mentions Git Cockpit, its board, backlog, cards, handoffs or agents column, asks to pick up or continue work on a project ("take the first cards from the backlog", "continue where the last session stopped"), wants a handoff written for the next session, or wants duplicate clones of a repository found or cleaned up.
+description: Work with Git Cockpit, the user's repository manager with a kanban board per project. Use when the user mentions Git Cockpit, its board, backlog, cards, handoffs or agents column, asks to pick up or continue work on a project ("take the first cards from the backlog", "continue where the last session stopped"), wants a handoff written for the next session, asks how projects, issues and cards are connected (graph, dependencies, background of an issue), or wants duplicate clones of a repository found or cleaned up.
 ---
 
 # Git Cockpit
@@ -86,10 +86,31 @@ activity of the local branches: Latest (commit in the last 7 days), Today's Favo
 commits today), Week's Favorite (top 5 by your commits in 7 days) and Stale (no commit for 180 days).
 They cannot be set by hand; `refresh_auto_tags` recomputes them.
 
+## Project graph: background and connections
+
+`get_graph` returns the open work as a graph: projects, open cards (every column but `done`) and tags.
+Its edges are:
+
+- `belongs_to`: card → its project
+- `tagged`: project → tag
+- `mentions`: card or project notes → the card or project the text names. `evidence` holds the
+  matched text, e.g. `#12`, `card 179`, owner/repo, an issue URL or a project name.
+- `depends_on`: project → a project its Swift package depends on. `evidence` holds the file.
+- `linked`: explicit card links with `link_kind` and `link_id`.
+
+Before you work on a card, call it with `project` (default `depth` 2). It shows which other projects,
+issues and cards the work touches, e.g. a package another app depends on, or a card that blocks this
+one. `#12` counts only inside its own project; write "card 179" to point at another project's card.
+
+`link_cards` records a connection the text does not show: `relates`, `blocks` (the card waits for the
+target) or `part_of`. Give either `target_card_id` or `target_project`. `unlink_cards` removes a link
+by its `link_id`.
+
 ## Housekeeping
 
 - `prune_merged_branches` lists local branches already in the main branch (also squash merges).
-  It deletes only with `delete: true`; ask the user first and show the list.
+  With `include_remote: true` it also lists merged branches on origin. It deletes only with
+  `delete: true`; ask the user first and show the list, especially before deleting on the remote.
 - `sort_repositories_by_language` plans moving clones into `<root>/<Language>/`; it moves only with
   `apply: true`. Show the plan and ask before applying.
 

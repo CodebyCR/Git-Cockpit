@@ -123,4 +123,61 @@ struct MCPServerTests {
         #expect(result.text.contains("Code/NewName"))
         #expect(FileManager.default.fileExists(atPath: root.appending(path: "Code/NewName/.git/config").path))
     }
+
+    @Test func graphAndLinksThroughTools() async throws {
+        let app = try store.upsertRepository(name: "Coffee-Lover", localPath: nil, githubFullName: "me/coffee-lover")
+        let kit = try store.upsertRepository(name: "Coffee-Kit", localPath: nil, githubFullName: "me/coffee-kit")
+        try store.upsertRepository(name: "Unrelated", localPath: nil, githubFullName: "me/unrelated")
+        let card = try store.addCard(repositoryID: app.id, title: "Brew timer")
+        let kitCard = try store.addCard(repositoryID: kit.id, title: "Timer API")
+
+        let linked = try await callTool("link_cards", #"{"card_id": \#(card.id), "target_card_id": \#(kitCard.id), "kind": "blocks"}"#)
+        #expect(!linked.isError, "\(linked.text)")
+        let link = try JSONDecoder.snakeCase.decode(CardLink.self, from: Data(linked.text.utf8))
+        #expect(link.kind == .blocks)
+
+        let bad = try await callTool("link_cards", #"{"card_id": \#(card.id), "target_project": "me/coffee-kit", "kind": "nope"}"#)
+        #expect(bad.isError)
+        #expect(bad.text.contains("relates, blocks, part_of"))
+
+        let result = try await callTool("get_graph", #"{"project": "me/coffee-kit", "depth": 1}"#)
+        #expect(!result.isError, "\(result.text)")
+        let graph = try JSONDecoder.snakeCase.decode(ProjectGraph.self, from: Data(result.text.utf8))
+        #expect(Set(graph.nodes.map(\.id)) == ["repository:\(kit.id)", "card:\(kitCard.id)"])
+        let wide = try JSONDecoder.snakeCase.decode(
+            ProjectGraph.self, from: Data(try await callTool("get_graph", #"{"project": "me/coffee-kit"}"#).text.utf8)
+        )
+        #expect(wide.edges.contains { $0.kind == .linked && $0.linkID == link.id })
+        #expect(!wide.nodes.contains { $0.title == "Unrelated" })
+
+        let removed = try await callTool("unlink_cards", #"{"link_id": \#(link.id)}"#)
+        #expect(removed.text == "Deleted link #\(link.id).")
+        #expect(try store.cardLinks().isEmpty)
+    }
+}
+
+private struct AnyKey: CodingKey {
+    var stringValue: String
+    var intValue: Int? { nil }
+    init(_ string: String) { stringValue = string }
+    init?(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { nil }
+}
+
+extension JSONDecoder {
+    /// Decodes what the MCP server encodes (snake_case keys, ISO 8601 dates).
+    static var snakeCase: JSONDecoder {
+        let decoder = JSONDecoder()
+        // card_id → cardID, issue_url → issueURL (convertFromSnakeCase would make cardId).
+        decoder.keyDecodingStrategy = .custom { keys in
+            let parts = keys.last!.stringValue.split(separator: "_").map(String.init)
+            let name = parts.enumerated().map { index, part in
+                if index == 0 { return part }
+                return ["id", "url"].contains(part) ? part.uppercased() : part.prefix(1).uppercased() + part.dropFirst()
+            }.joined()
+            return AnyKey(name)
+        }
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }
 }

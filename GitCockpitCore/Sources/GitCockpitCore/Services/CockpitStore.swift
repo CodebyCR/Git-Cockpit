@@ -483,6 +483,11 @@ public final class CockpitStore: @unchecked Sendable {
     /// Moves cards, tags and notes from `source` to `target` and deletes `source`.
     private func merge(_ source: RepositoryWrapper, into target: RepositoryWrapper) throws {
         try database.run("UPDATE card SET repository_id = ? WHERE repository_id = ?;", [target.id, source.id])
+        // Links to the source project would be deleted with it (ON DELETE CASCADE).
+        try database.run(
+            "UPDATE OR IGNORE card_link SET target_repository_id = ? WHERE target_repository_id = ?;",
+            [target.id, source.id]
+        )
         try database.run(
             "INSERT OR IGNORE INTO repository_tag (repository_id, tag_id) SELECT ?, tag_id FROM repository_tag WHERE repository_id = ?;",
             [target.id, source.id]
