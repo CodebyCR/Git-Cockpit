@@ -69,8 +69,12 @@ public struct GraphCamera: Sendable, Equatable {
     }
 
     /// This camera moved so that all `points` just fit into a view of `size`, in the same direction.
-    /// - Parameter keepsTarget: Only changes the distance; otherwise it also centers the points.
-    public func fitting(_ points: [SIMD3<Float>], in size: CGSize, keepsTarget: Bool = false) -> GraphCamera {
+    /// - Parameters:
+    ///   - margin: Room around each point for the size of the nodes and their labels.
+    ///   - keepsTarget: Only changes the distance; otherwise it also centers the points.
+    public func fitting(
+        _ points: [SIMD3<Float>], in size: CGSize, margin: SIMD2<Float> = SIMD2(0.6, 0.6), keepsTarget: Bool = false
+    ) -> GraphCamera {
         guard !points.isEmpty, size.width > 0, size.height > 0 else { return self }
         var result = self
         let toView = orientation.inverse
@@ -80,13 +84,11 @@ public struct GraphCamera: Sendable, Equatable {
             let high = seen.dropFirst().reduce(seen[0]) { simd_max($0, $1) }
             result.target = orientation.act((low + high) / 2)
         }
-        // Room for the size of the nodes and their labels.
-        let margin: Float = 0.6
         let vertical = tan(Self.fieldOfViewInDegrees * .pi / 360)
         let horizontal = vertical * Float(size.width / size.height)
         result.distance = points.map { point in
             let offset = toView.act(point - result.target)
-            return offset.z + max((abs(offset.x) + margin) / horizontal, (abs(offset.y) + margin) / vertical)
+            return offset.z + max((abs(offset.x) + margin.x) / horizontal, (abs(offset.y) + margin.y) / vertical)
         }.max() ?? distance
         return result
     }

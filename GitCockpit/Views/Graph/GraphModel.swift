@@ -124,6 +124,12 @@ final class GraphModel {
                 guard let position = layout.positions[node.id],
                       let projection = camera.project(position, in: size)
                 else { return nil }
+                if node.kind == .repository {
+                    let half = cardSize(atDepth: projection.depth) / 2
+                    let isInside = abs(projection.point.x - point.x) <= CGFloat(half.x) * projection.scale
+                        && abs(projection.point.y - point.y) <= CGFloat(half.y) * projection.scale
+                    return isInside ? (node, projection.depth) : nil
+                }
                 let reach = max(CGFloat(radius(of: node)) * projection.scale, 7) + 3
                 let distance = hypot(projection.point.x - point.x, projection.point.y - point.y)
                 return distance <= reach ? (node, projection.depth) : nil
@@ -131,16 +137,25 @@ final class GraphModel {
             .min { $0.depth < $1.depth }?.node
     }
 
-    /// Size of a node: projects grow with their open cards.
+    /// Size of a card or tag. Projects are cards with a `cardSize(atDepth:)`.
     func radius(of node: ProjectGraph.Node) -> Float {
-        switch node.kind {
-        case .repository: 0.2 + min(Float(openCardCounts[node.id] ?? 0).squareRoot() * 0.035, 0.18)
-        case .card: 0.1
-        case .tag: 0.15
-        }
+        node.kind == .tag ? 0.15 : 0.1
     }
 
-    private var openCardCounts: [String: Int] {
+    /// Size of a project's card in the scene. Far away it shrinks less than the perspective asks for,
+    /// so its name stays legible.
+    func cardSize(atDepth depth: Float) -> SIMD2<Float> {
+        let size = GraphProjectCard.size
+        // Points per unit of the scene at this depth, as in `GraphCamera.project`.
+        let scale = Float(viewSize.height) / 2 / tan(GraphCamera.fieldOfViewInDegrees * .pi / 360) / max(depth, 0.1)
+        let width = min(max(Self.cardUnits, 104 / scale), 210 / scale)
+        return SIMD2(width, width * Float(size.height / size.width))
+    }
+
+    private static let cardUnits: Float = 2.4
+
+    /// Number of open cards per project node.
+    var openCardCounts: [String: Int] {
         if let cached = countCache, cached.graph == graph.edges.count { return cached.counts }
         let counts = Dictionary(grouping: graph.edges.filter { $0.kind == .belongsTo }, by: \.target).mapValues(\.count)
         countCache = (graph.edges.count, counts)
@@ -150,9 +165,12 @@ final class GraphModel {
 
     // MARK: Camera
 
+    /// Half a project card and some air.
+    private static let margin = SIMD2<Float>(1.4, 0.7)
+
     /// The whole graph from the current direction.
     var overview: GraphCamera {
-        camera.fitting(visibleNodes.compactMap { layout.positions[$0.id] }, in: viewSize)
+        camera.fitting(visibleNodes.compactMap { layout.positions[$0.id] }, in: viewSize, margin: Self.margin)
     }
 
     /// Selects a node and flies to it, close enough to fill the view with it and its neighbors.
@@ -163,7 +181,7 @@ final class GraphModel {
         var destination = camera
         destination.target = position
         let neighbors = (highlighted ?? [id]).compactMap { layout.positions[$0] }
-        destination = destination.fitting(neighbors, in: viewSize, keepsTarget: true)
+        destination = destination.fitting(neighbors, in: viewSize, margin: Self.margin, keepsTarget: true)
         destination.distance = min(max(destination.distance, 4), max(overview.distance, 4))
         fly(to: destination, animated: animated)
     }

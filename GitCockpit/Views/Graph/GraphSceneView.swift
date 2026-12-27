@@ -8,7 +8,6 @@
 
 import AppKit
 import GitCockpitCore
-import RealityKit
 import SwiftUI
 
 struct GraphSceneView: View {
@@ -20,8 +19,9 @@ struct GraphSceneView: View {
     private var dataStore
     @Environment(\.accessibilityReduceMotion)
     private var reduceMotion
+    @Environment(\.colorScheme)
+    private var colorScheme
 
-    @State private var scene = GraphScene()
     @State private var lastDrag: CGSize?
     @State private var pinchStart: Float?
     @State private var isPointerInside = false
@@ -33,19 +33,15 @@ struct GraphSceneView: View {
         let highlighted = model.highlighted
         let content = GraphScene.Content(
             nodes: model.visibleNodes, edges: model.visibleEdges, layout: model.layout,
-            cardColor: cardColor, columns: dataStore.columns
+            cardColor: cardColor, columns: dataStore.columns,
+            openCards: model.openCardCounts, colorScheme: colorScheme
         )
 
         GeometryReader { proxy in
-            RealityView { view in
-                view.camera = .virtual
-                view.add(scene.root)
-            } update: { _ in
-                scene.update(content, camera: camera, highlighted: highlighted, radius: model.radius(of:))
-            }
+            GraphRenderView(content: content, camera: camera, highlighted: highlighted, model: model)
             .overlay {
-                // The accessibility elements belong here and not on the RealityView: accessibilityChildren
-                // creates its view a second time, and that copy would take the scene's entities away.
+                // The accessibility elements belong here and not on the scene: accessibilityChildren
+                // creates its view a second time.
                 GraphLabels(model: model)
                     .allowsHitTesting(false)
                     .accessibilityElement(children: .ignore)
@@ -153,7 +149,8 @@ struct GraphSceneView: View {
 
 // MARK: - Labels
 
-/// Names of the nodes, drawn over the scene with the camera's projection, so the text stays sharp.
+/// Names of the cards and tags, drawn over the scene with the camera's projection, so the text stays
+/// sharp. Projects have theirs on their card.
 /// Where names would overlap, the more important one stays.
 private struct GraphLabels: View {
     let model: GraphModel
@@ -170,7 +167,7 @@ private struct GraphLabels: View {
         let focus = model.hoveredID ?? model.selectedID
 
         Canvas { context, size in
-            var taken: [CGRect] = []
+            var taken = projectCards(in: size)
             for item in items(in: size, highlighted: highlighted, focus: focus) {
                 let isFocus = item.node.id == focus
                 let text = context.resolve(
@@ -200,22 +197,33 @@ private struct GraphLabels: View {
         }
     }
 
-    /// The nodes to label, most important first: the one in focus, its neighbors, projects, tags, and
+    /// Where the projects' cards are; no name covers them.
+    private func projectCards(in size: CGSize) -> [CGRect] {
+        model.visibleNodes.compactMap { node in
+            guard node.kind == .repository, let position = model.layout.positions[node.id],
+                  let projection = model.camera.project(position, in: size)
+            else { return nil }
+            let card = model.cardSize(atDepth: projection.depth)
+            let width = CGFloat(card.x) * projection.scale
+            let height = CGFloat(card.y) * projection.scale
+            return CGRect(
+                x: projection.point.x - width / 2, y: projection.point.y - height / 2, width: width, height: height
+            )
+        }
+    }
+
+    /// The nodes to label, most important first: the one in focus, its neighbors, tags, and
     /// cards only when they are in front.
     private func items(in size: CGSize, highlighted: Set<String>?, focus: String?) -> [Item] {
         model.visibleNodes.compactMap { node -> Item? in
-            guard let position = model.layout.positions[node.id],
+            guard node.kind != .repository, let position = model.layout.positions[node.id],
                   let projection = model.camera.project(position, in: size)
             else { return nil }
             let isRelated = highlighted?.contains(node.id) ?? false
             if highlighted != nil, !isRelated { return nil }
             let clarity = model.camera.clarity(atDepth: projection.depth, sceneRadius: model.layout.radius)
             if node.kind == .card, !isRelated, projection.scale < 70 { return nil }
-            let base: Float = switch node.kind {
-            case .repository: 2
-            case .tag: 1
-            case .card: 0
-            }
+            let base: Float = node.kind == .tag ? 1 : 0
             return Item(
                 node: node, projection: projection, clarity: clarity,
                 priority: base + clarity + (node.id == focus ? 10 : 0)
@@ -233,11 +241,7 @@ private struct GraphLabels: View {
     }
 
     private static func font(of node: ProjectGraph.Node, isFocus: Bool) -> Font {
-        switch node.kind {
-        case .repository: .system(size: 13, weight: .semibold, design: .rounded)
-        case .tag: .system(size: 11, weight: .medium)
-        case .card: .system(size: 11, weight: isFocus ? .medium : .regular)
-        }
+        .system(size: 11, weight: node.kind == .tag || isFocus ? .medium : .regular)
     }
 }
 

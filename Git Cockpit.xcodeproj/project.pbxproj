@@ -10,6 +10,8 @@
 		769CD3590233B85E7363CC67 /* GraphModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E0B81FBF25877B83F987926 /* GraphModel.swift */; };
 		1F698056C2D9D69CDD492241 /* GraphStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DC3867980FC3DCA0DA6FB42 /* GraphStyle.swift */; };
 		3E5337B914813122D6DFBA97 /* GraphScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = A784A004C81D4F0F42FDE414 /* GraphScene.swift */; };
+		3E5337B914813122D67EBA97 /* GraphRenderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A784A004C81D4F0F425CE414 /* GraphRenderView.swift */; };
+		3E5337B914813122D6DF1B97 /* GraphProjectCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A784A004C81D4F0F42FD4514 /* GraphProjectCard.swift */; };
 		4F565DE69FDE5EFE1654D868 /* GraphSceneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EE45AFA4758AD6A7699D3AB /* GraphSceneView.swift */; };
 		0646DBA57CB1C42BB4992B20 /* GraphView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89CFA0A3CE53DB8C48E650FD /* GraphView.swift */; };
 		B7ECC6F6A551AAA4EC406359 /* GraphInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18E182A6C15B73CDC35F950B /* GraphInspector.swift */; };
@@ -106,6 +108,8 @@
 		2E0B81FBF25877B83F987926 /* GraphModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GraphModel.swift; sourceTree = "<group>"; };
 		0DC3867980FC3DCA0DA6FB42 /* GraphStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GraphStyle.swift; sourceTree = "<group>"; };
 		A784A004C81D4F0F42FDE414 /* GraphScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GraphScene.swift; sourceTree = "<group>"; };
+		A784A004C81D4F0F425CE414 /* GraphRenderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GraphRenderView.swift; sourceTree = "<group>"; };
+		A784A004C81D4F0F42FD4514 /* GraphProjectCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GraphProjectCard.swift; sourceTree = "<group>"; };
 		3EE45AFA4758AD6A7699D3AB /* GraphSceneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GraphSceneView.swift; sourceTree = "<group>"; };
 		89CFA0A3CE53DB8C48E650FD /* GraphView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GraphView.swift; sourceTree = "<group>"; };
 		18E182A6C15B73CDC35F950B /* GraphInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GraphInspector.swift; sourceTree = "<group>"; };
@@ -217,6 +221,8 @@
 				2E0B81FBF25877B83F987926 /* GraphModel.swift */,
 				0DC3867980FC3DCA0DA6FB42 /* GraphStyle.swift */,
 				A784A004C81D4F0F42FDE414 /* GraphScene.swift */,
+				A784A004C81D4F0F425CE414 /* GraphRenderView.swift */,
+				A784A004C81D4F0F42FD4514 /* GraphProjectCard.swift */,
 				3EE45AFA4758AD6A7699D3AB /* GraphSceneView.swift */,
 				89CFA0A3CE53DB8C48E650FD /* GraphView.swift */,
 				18E182A6C15B73CDC35F950B /* GraphInspector.swift */,
@@ -664,6 +670,8 @@
 				769CD3590233B85E7363CC67 /* GraphModel.swift in Sources */,
 				1F698056C2D9D69CDD492241 /* GraphStyle.swift in Sources */,
 				3E5337B914813122D6DFBA97 /* GraphScene.swift in Sources */,
+				3E5337B914813122D67EBA97 /* GraphRenderView.swift in Sources */,
+				3E5337B914813122D6DF1B97 /* GraphProjectCard.swift in Sources */,
 				4F565DE69FDE5EFE1654D868 /* GraphSceneView.swift in Sources */,
 				0646DBA57CB1C42BB4992B20 /* GraphView.swift in Sources */,
 				B7ECC6F6A551AAA4EC406359 /* GraphInspector.swift in Sources */,

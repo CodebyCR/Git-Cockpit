@@ -180,12 +180,12 @@
         }
       }
     },
-    "Connections: %lld" : {
+    "%lld open" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verbindungen: %lld"
+            "value" : "%lld offen"
           }
         }
       }
@@ -1292,6 +1292,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verbindungen"
+          }
+        }
+      }
+    },
+    "Connections: %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbindungen: %lld"
           }
         }
       }

@@ -31,6 +31,8 @@ public struct GraphLayout: Sendable, Equatable {
         let ids = graph.nodes.map(\.id).sorted()
         guard !ids.isEmpty else { return GraphLayout() }
         let index = Dictionary(uniqueKeysWithValues: ids.enumerated().map { ($1, $0) })
+        let projects = Set(graph.nodes.filter { $0.kind == .repository }.map(\.id))
+        let isProject = ids.map(projects.contains)
         let springs = graph.edges.sorted { $0.id < $1.id }.compactMap { edge -> Spring? in
             guard let source = index[edge.source], let target = index[edge.target], source != target else { return nil }
             return Spring(source: source, target: target, length: length(of: edge.kind))
@@ -56,7 +58,9 @@ public struct GraphLayout: Sendable, Equatable {
                         squared = 0.0001
                     }
                     // Falls off with the third power: neighbors keep apart, distant groups don't drift away.
-                    let push = delta / squared * min(1, 2.2 / squared.squareRoot())
+                    // Projects are drawn as cards and need more room between them.
+                    let isWide = isProject[first] && isProject[second]
+                    let push = delta / squared * min(1, (isWide ? 4 : 2.2) / squared.squareRoot()) * (isWide ? 5 : 1)
                     forces[first] += push
                     forces[second] -= push
                 }
