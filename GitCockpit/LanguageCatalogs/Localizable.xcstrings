@@ -1,6 +1,56 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Also delete on remote" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch auf dem Remote löschen"
+          }
+        }
+      }
+    },
+    "Also list merged branches on origin and delete them there with git push --delete" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemergte Branches auf origin ebenfalls auflisten und dort mit git push --delete löschen"
+          }
+        }
+      }
+    },
+    "Branches that are already in the main branch, merged normally or with “Squash and merge”, locally and on origin. Branches marked “remote” are deleted on the server. The checked-out branch and main/master stay." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Branches, die schon im Hauptbranch sind, normal gemergt oder mit „Squash and merge“, lokal und auf origin. Branches mit „Remote“-Markierung werden auf dem Server gelöscht. Der ausgecheckte Branch und main/master bleiben."
+          }
+        }
+      }
+    },
+    "remote" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remote"
+          }
+        }
+      }
+    },
+    "Deleted on the remote too: git push origin --delete" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird auch auf dem Remote gelöscht: git push origin --delete"
+          }
+        }
+      }
+    },
     "" : {
       "localizations" : {
         "de" : {

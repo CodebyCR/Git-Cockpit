@@ -43,9 +43,10 @@ COMMANDS
                                       git clone, then add the new repository
   move <path|project> <folder> [--name <new>]
                                       Move (and/or rename) a repository; board, notes and tags follow
-  prune-branches [<project>] [--fetch] [--delete] [--json]
-                                      Local branches already in main (also squash merges); --delete
-                                      removes them. Without a project: every repository
+  prune-branches [<project>] [--fetch] [--remote] [--delete] [--json]
+                                      Local branches already in main (also squash merges); --remote
+                                      adds merged branches on origin, --delete removes them.
+                                      Without a project: every repository
   sort-by-language <root> [--from <folder>] [--apply] [--json]
                                       Sort the repositories inside --from (default: <root>) into
                                       <root>/<Language>/ by main language; --apply moves them
@@ -145,8 +146,8 @@ do {
     }
 }
 
-@MainActor func pruneBranches(project: String?, fetch: Bool, delete: Bool, json: Bool) async throws {
-    var reports = try await store.mergedBranchReports(project: project, fetch: fetch)
+@MainActor func pruneBranches(project: String?, fetch: Bool, remote: Bool, delete: Bool, json: Bool) async throws {
+    var reports = try await store.mergedBranchReports(project: project, fetch: fetch, includeRemote: remote)
     if delete { reports = reports.map { MergedBranches.delete($0) } }
     if json { return try printJSON(reports) }
     guard !reports.isEmpty else { return print("No local repository has merged branches.") }
@@ -157,7 +158,8 @@ do {
         for branch in report.branches {
             let how = branch.reason == .squashMerged ? "squash-merged" : "merged"
             let gone = branch.upstreamGone ? ", remote branch gone" : ""
-            print("  • \(branch.name)  \(how)\(gone), \(relative(branch.lastCommitDate))")
+            let remote = branch.isLocal ? branch.remoteRef.map { ", also \($0)" } ?? "" : ", remote only"
+            print("  • \(branch.name)  \(how)\(gone)\(remote), \(relative(branch.lastCommitDate))")
         }
         for error in report.errors { print("  ! \(error)") }
         if report.branches.isEmpty, report.deleted.isEmpty, report.errors.isEmpty { print("  nothing to clean up") }
@@ -445,8 +447,9 @@ do {
     case "prune-branches", "prune":
         let json = takeFlag("--json")
         let fetch = takeFlag("--fetch")
+        let remote = takeFlag("--remote")
         let delete = takeFlag("--delete")
-        try await pruneBranches(project: arguments.first, fetch: fetch, delete: delete, json: json)
+        try await pruneBranches(project: arguments.first, fetch: fetch, remote: remote, delete: delete, json: json)
     case "sort-by-language":
         let json = takeFlag("--json")
         let apply = takeFlag("--apply")

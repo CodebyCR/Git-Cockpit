@@ -54,6 +54,8 @@ struct MergedBranchesSheet: View {
     /// "path\u{1f}branch" of the checked branches.
     @State private var selected: Set<String> = []
     @State private var fetchFirst = true
+    @AppStorage("branchCleanup.includeRemote")
+    private var includeRemote = false
     @State private var isWorking = false
     @State private var hasLoaded = false
     @State private var deletedCount = 0
@@ -77,10 +79,16 @@ struct MergedBranchesSheet: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Clean Up Merged Branches").font(.title2.bold())
-            Text("""
-                Local branches that are already in the main branch, merged normally or with “Squash and merge”. \
-                The checked-out branch and main/master stay. Remote branches are not touched.
-                """)
+            Text(includeRemote
+                ? LocalizedStringKey("""
+                    Branches that are already in the main branch, merged normally or with “Squash and merge”, \
+                    locally and on origin. Branches marked “remote” are deleted on the server. \
+                    The checked-out branch and main/master stay.
+                    """)
+                : LocalizedStringKey("""
+                    Local branches that are already in the main branch, merged normally or with “Squash and merge”. \
+                    The checked-out branch and main/master stay. Remote branches are not touched.
+                    """))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -89,6 +97,10 @@ struct MergedBranchesSheet: View {
                 Spacer()
                 Toggle("Fetch first", isOn: $fetchFirst)
                     .help("git fetch --prune before checking, so merges on GitHub are known")
+                Toggle("Also delete on remote", isOn: $includeRemote)
+                    .help("Also list merged branches on origin and delete them there with git push --delete")
+                    .onChange(of: includeRemote) { Task { await load() } }
+                    .disabled(isWorking)
                 Button("Check Again") { Task { await load() } }
                     .disabled(isWorking)
             }
@@ -181,7 +193,9 @@ struct MergedBranchesSheet: View {
         isWorking = true
         defer { isWorking = false; hasLoaded = true }
         do {
-            reports = try await dataStore.store.mergedBranchReports(project: request.path, fetch: fetchFirst)
+            reports = try await dataStore.store.mergedBranchReports(
+                project: request.path, fetch: fetchFirst, includeRemote: includeRemote
+            )
             // Deleting is opt-in: only a single branch is ticked for you.
             selected = allKeys.count == 1 ? allKeys : []
         } catch {
@@ -218,6 +232,20 @@ private struct BranchRow: View {
                     .padding(.horizontal, 5)
                     .padding(.vertical, 1)
                     .background(.quaternary, in: Capsule())
+                if let remoteRef = branch.remoteRef {
+                    // Makes clear what leaves the server.
+                    Label {
+                        if branch.isLocal { Text(verbatim: "+ \(remoteRef)") } else { Text("remote") }
+                    } icon: {
+                        Image(systemName: "icloud")
+                    }
+                        .font(.caption2)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .foregroundStyle(.red)
+                        .background(.red.opacity(0.12), in: Capsule())
+                        .help(Text("Deleted on the remote too: git push origin --delete"))
+                }
                 if branch.upstreamGone {
                     Text("remote deleted")
                         .font(.caption2)

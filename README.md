@@ -33,7 +33,7 @@ coding agents such as Claude Code can pick up cards and leave their handoffs on 
 - **Search and tags:** search across projects, cards and notes, or by `#tag`. Favorites and activity
   tags such as "Latest" and "Stale" are built in.
 - **Tidying up:** find duplicate clones and which of them can be deleted safely, delete merged
-  branches, sort repositories into one folder per language.
+  branches (locally, and on origin if you want), sort repositories into one folder per language.
 - **Languages:** English and German, in Settings › General.
 
 ## Getting started
