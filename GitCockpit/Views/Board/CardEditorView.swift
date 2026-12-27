@@ -81,6 +81,8 @@ struct CardEditorView: View {
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(.separator))
                 .focused($focusedField, equals: .description)
 
+            CardLinksSection(card: card)
+
             issueSection
 
             if let errorMessage {

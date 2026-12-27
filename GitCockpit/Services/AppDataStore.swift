@@ -498,7 +498,7 @@ final class AppDataStore {
 // MARK: - Project detail
 
 enum ProjectTab: String, CaseIterable, Identifiable {
-    case board, notes, insights
+    case board, notes, insights, graph
     var id: Self { self }
 
     var title: LocalizedStringKey {
@@ -506,6 +506,7 @@ enum ProjectTab: String, CaseIterable, Identifiable {
         case .board: "Board"
         case .notes: "Notes"
         case .insights: "Insights"
+        case .graph: "Graph"
         }
     }
 
@@ -514,6 +515,7 @@ enum ProjectTab: String, CaseIterable, Identifiable {
         case .board: "rectangle.split.3x1"
         case .notes: "note.text"
         case .insights: "chart.bar.xaxis"
+        case .graph: "point.3.connected.trianglepath.dotted"
         }
     }
 }

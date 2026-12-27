@@ -7,6 +7,15 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		769CD3590233B85E7363CC67 /* GraphModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E0B81FBF25877B83F987926 /* GraphModel.swift */; };
+		1F698056C2D9D69CDD492241 /* GraphStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DC3867980FC3DCA0DA6FB42 /* GraphStyle.swift */; };
+		3E5337B914813122D6DFBA97 /* GraphScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = A784A004C81D4F0F42FDE414 /* GraphScene.swift */; };
+		3E5337B914813122D67EBA97 /* GraphRenderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A784A004C81D4F0F425CE414 /* GraphRenderView.swift */; };
+		3E5337B914813122D6DF1B97 /* GraphProjectCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A784A004C81D4F0F42FD4514 /* GraphProjectCard.swift */; };
+		4F565DE69FDE5EFE1654D868 /* GraphSceneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EE45AFA4758AD6A7699D3AB /* GraphSceneView.swift */; };
+		0646DBA57CB1C42BB4992B20 /* GraphView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89CFA0A3CE53DB8C48E650FD /* GraphView.swift */; };
+		B7ECC6F6A551AAA4EC406359 /* GraphInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18E182A6C15B73CDC35F950B /* GraphInspector.swift */; };
+		BE075D5B0A4E498726968FFC /* CardLinksSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37BFE6FE7515FCD2BEB3BC13 /* CardLinksSection.swift */; };
 		0244BCDF3EFFE2F0336D9D92 /* GitHubRepositoriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABB227A72BF58F2D516AEF08 /* GitHubRepositoriesView.swift */; };
 		026E5E629E19965AB4F4CF34 /* ProjectNotesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0D57A73700998B0061F77C8 /* ProjectNotesView.swift */; };
 		177FF6107106054409446649 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD16FC553A949075F5D37BF0 /* SettingsView.swift */; };
@@ -96,6 +105,15 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		2E0B81FBF25877B83F987926 /* GraphModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GraphModel.swift; sourceTree = "<group>"; };
+		0DC3867980FC3DCA0DA6FB42 /* GraphStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GraphStyle.swift; sourceTree = "<group>"; };
+		A784A004C81D4F0F42FDE414 /* GraphScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GraphScene.swift; sourceTree = "<group>"; };
+		A784A004C81D4F0F425CE414 /* GraphRenderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GraphRenderView.swift; sourceTree = "<group>"; };
+		A784A004C81D4F0F42FD4514 /* GraphProjectCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GraphProjectCard.swift; sourceTree = "<group>"; };
+		3EE45AFA4758AD6A7699D3AB /* GraphSceneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GraphSceneView.swift; sourceTree = "<group>"; };
+		89CFA0A3CE53DB8C48E650FD /* GraphView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GraphView.swift; sourceTree = "<group>"; };
+		18E182A6C15B73CDC35F950B /* GraphInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GraphInspector.swift; sourceTree = "<group>"; };
+		37BFE6FE7515FCD2BEB3BC13 /* CardLinksSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardLinksSection.swift; sourceTree = "<group>"; };
 		A9E7C1D2B3F4A5B6C7D8E9F0 /* AgentColumnView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentColumnView.swift; sourceTree = "<group>"; };
 		028A9BF39AA749BA8419F814 /* ProjectBoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectBoardView.swift; sourceTree = "<group>"; };
 		AABCDC90349CEF66EBF54BAF /* BoardColumnView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardColumnView.swift; sourceTree = "<group>"; };
@@ -197,10 +215,26 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		905DF55AE4FE5D17C903C89F /* Graph */ = {
+			isa = PBXGroup;
+			children = (
+				2E0B81FBF25877B83F987926 /* GraphModel.swift */,
+				0DC3867980FC3DCA0DA6FB42 /* GraphStyle.swift */,
+				A784A004C81D4F0F42FDE414 /* GraphScene.swift */,
+				A784A004C81D4F0F425CE414 /* GraphRenderView.swift */,
+				A784A004C81D4F0F42FD4514 /* GraphProjectCard.swift */,
+				3EE45AFA4758AD6A7699D3AB /* GraphSceneView.swift */,
+				89CFA0A3CE53DB8C48E650FD /* GraphView.swift */,
+				18E182A6C15B73CDC35F950B /* GraphInspector.swift */,
+			);
+			path = Graph;
+			sourceTree = "<group>";
+		};
 		0159FE494EFB715C4AB0C7A6 /* Board */ = {
 			isa = PBXGroup;
 			children = (
 				028A9BF39AA749BA8419F814 /* ProjectBoardView.swift */,
+				37BFE6FE7515FCD2BEB3BC13 /* CardLinksSection.swift */,
 				AABCDC90349CEF66EBF54BAF /* BoardColumnView.swift */,
 				A9E7C1D2B3F4A5B6C7D8E9F0 /* AgentColumnView.swift */,
 				A1B2C3D4E5F60718293A4B5C /* ProjectInsightsView.swift */,
@@ -416,6 +450,7 @@
 			children = (
 				DB7BFB4622886EA3FE54ECA8 /* Settings */,
 				0159FE494EFB715C4AB0C7A6 /* Board */,
+				905DF55AE4FE5D17C903C89F /* Graph */,
 				4F0D22164248B5B615EC5E2E /* GitHub */,
 				8E2B14F92BE6AD04004FC9E6 /* Tags */,
 				8E5829142B9789E100F6D0E7 /* Enumerable */,
@@ -632,6 +667,15 @@
 			files = (
 				177FF6107106054409446649 /* SettingsView.swift in Sources */,
 				43544928500B0D97CE37C454 /* ProjectBoardView.swift in Sources */,
+				769CD3590233B85E7363CC67 /* GraphModel.swift in Sources */,
+				1F698056C2D9D69CDD492241 /* GraphStyle.swift in Sources */,
+				3E5337B914813122D6DFBA97 /* GraphScene.swift in Sources */,
+				3E5337B914813122D67EBA97 /* GraphRenderView.swift in Sources */,
+				3E5337B914813122D6DF1B97 /* GraphProjectCard.swift in Sources */,
+				4F565DE69FDE5EFE1654D868 /* GraphSceneView.swift in Sources */,
+				0646DBA57CB1C42BB4992B20 /* GraphView.swift in Sources */,
+				B7ECC6F6A551AAA4EC406359 /* GraphInspector.swift in Sources */,
+				BE075D5B0A4E498726968FFC /* CardLinksSection.swift in Sources */,
 				2A03562862A038625D47996B /* BoardColumnView.swift in Sources */,
 				B1E7C1D2B3F4A5B6C7D8E9F1 /* AgentColumnView.swift in Sources */,
 				B1C2D3E4F5061728394A5B6C /* ProjectInsightsView.swift in Sources */,

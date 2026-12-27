@@ -102,8 +102,8 @@ Before you work on a card, call it with `project` (default `depth` 2). It shows 
 issues and cards the work touches, e.g. a package another app depends on, or a card that blocks this
 one. `#12` counts only inside its own project; write "card 179" to point at another project's card.
 
-`link_cards` records a connection the text does not show: `relates`, `blocks` (the card waits for the
-target) or `part_of`. Give either `target_card_id` or `target_project`. `unlink_cards` removes a link
+`link_cards` records a connection the text does not show: `relates`, `blocks` (the target has to wait
+for the card) or `part_of`. Give either `target_card_id` or `target_project`. `unlink_cards` removes a link
 by its `link_id`.
 
 ## Housekeeping

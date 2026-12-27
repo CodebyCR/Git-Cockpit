@@ -9,6 +9,7 @@ import SwiftUI
 
 enum SidebarSelection: Hashable {
     case allRepositories
+    case graph
     case gitHub
     case searchPath(String)
     case tag(Int64)
@@ -84,6 +85,9 @@ struct NavigationManagerView: View {
                 Label("All Repositories", systemImage: "square.grid.2x2")
                     .badge(dataStore.repositories.count)
                     .tag(SidebarSelection.allRepositories)
+
+                Label("Graph", systemImage: "point.3.connected.trianglepath.dotted")
+                    .tag(SidebarSelection.graph)
 
                 // The built-in favorites tag, always at hand; it is left out of the tag list below.
                 if let favorite = dataStore.favoriteTag {
@@ -173,6 +177,8 @@ struct NavigationManagerView: View {
         case .tag(let id):
             RepositoryLibraryView(scope: .tag(id))
                 .id(id)
+        case .graph:
+            GraphPage()
         case .gitHub:
             GitHubAccountView()
         }

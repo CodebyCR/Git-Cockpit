@@ -135,7 +135,7 @@ public struct Card: Identifiable, Hashable, Codable, Sendable {
 public enum CardLinkKind: String, CaseIterable, Codable, Sendable, Identifiable {
     /// The two belong together (background, same topic).
     case relates
-    /// This card has to wait for the target.
+    /// The target has to wait for this card.
     case blocks
     /// This card is a piece of the target.
     case partOf = "part_of"
