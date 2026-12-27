@@ -15,8 +15,8 @@ let package = Package(
         .executable(name: "gitcockpit-mcp", targets: ["gitcockpit-mcp"])
     ],
     dependencies: [
-        // Language breakdown, lines of code, growth history (`project-info`).
-        .package(url: "https://github.com/CodebyCR/Project-Info.git", from: "1.0.0"),
+        // Language breakdown, lines of code, growth history, hotspots (`project-info`).
+        .package(url: "https://github.com/CodebyCR/Project-Info.git", from: "1.1.0"),
         // FSEvents-based folder watching: database changes from the CLI/MCP and repositories cloned
         // into a location show up without polling.
         .package(url: "https://github.com/CodebyCR/Swift-Hotfolder.git", from: "2.0.0"),

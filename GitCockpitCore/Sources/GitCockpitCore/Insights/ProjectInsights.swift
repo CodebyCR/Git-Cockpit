@@ -11,7 +11,7 @@ import Foundation
 
 public enum ProjectInsights {
     /// Scans the folder at `path`. Uses `git ls-files` when it is a repository (respects .gitignore).
-    /// - Parameter includeHistory: Also walks the git history for the growth chart (slower on big repos).
+    /// - Parameter includeHistory: Also walks the git history for the growth chart and the hotspots (slower on big repos).
     /// `@concurrent`: always runs off the caller's actor, so the app's main thread stays free while scanning.
     @concurrent
     public static func report(at path: String, includeHistory: Bool = true) async throws -> ProjectReport {
@@ -21,6 +21,7 @@ public enum ProjectInsights {
         var scanner = ProjectScanner(root: URL(fileURLWithPath: path))
         scanner.includeHistory = includeHistory
         scanner.largestFileCount = 10
+        scanner.hotspotCount = 10
         return try await scanner.scan()
     }
 }

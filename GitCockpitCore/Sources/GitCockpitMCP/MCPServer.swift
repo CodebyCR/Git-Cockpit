@@ -844,12 +844,13 @@ extension MCPServer {
             description: """
                 Code statistics of a local repository: language shares (by bytes, like GitHub), lines of code per \
                 language split into code/comment/blank, largest files, TODO/FIXME/HACK comments, git summary \
-                (commits, contributors, uncommitted changes) and optionally the line count over the git history.
+                (commits, contributors, uncommitted changes) and optionally the line count over the git history and \
+                hotspots (files ranked by commits × lines of code, a hint at architecture problems).
                 """,
             properties: [
                 "project": ["type": "string", "description": "Project id or name. Alternatively pass 'path'."],
                 "path": ["type": "string", "description": "Folder to analyse (~ allowed), if it is not a project."],
-                "include_history": ["type": "boolean", "description": "Walk the git history for growth data. Defaults to false."]
+                "include_history": ["type": "boolean", "description": "Walk the git history for growth data and hotspots. Defaults to false."]
             ],
             required: [],
             readOnly: true

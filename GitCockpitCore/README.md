@@ -115,7 +115,7 @@ Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json
 | `delete_agent_entry` | Remove an entry |
 | `set_favorite` | Add a project to the favorites (built-in tag) or remove it |
 | `refresh_auto_tags` | Recompute the automatic tags from the commit activity |
-| `project_stats` | Language shares, lines per language (code/comment/blank), largest files, TODOs, git summary and optional growth history (via [Project-Info](https://github.com/CodebyCR/Project-Info)) |
+| `project_stats` | Language shares, lines per language (code/comment/blank), largest files, TODOs, git summary and optional growth history and hotspots (via [Project-Info](https://github.com/CodebyCR/Project-Info)) |
 
 Projects can be referenced by id, `owner/repo`, local path or name.
 

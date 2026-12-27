@@ -3,7 +3,7 @@
 //  Git Cockpit
 //
 //  Project-Info statistics of a local clone: language shares, lines per language,
-//  growth over the git history, largest files, TODOs and contributors.
+//  growth over the git history, largest files, hotspots, TODOs and contributors.
 
 import Charts
 import GitCockpitCore
@@ -57,6 +57,9 @@ private struct InsightsContent: View {
                     if let git = report.git, !git.contributors.isEmpty {
                         ContributorsCard(contributors: git.contributors)
                     }
+                }
+                if let hotspots = report.hotspots, !hotspots.isEmpty {
+                    HotspotsCard(root: report.root, hotspots: hotspots)
                 }
                 if !report.todos.isEmpty {
                     TodosCard(root: report.root, todos: report.todos)
@@ -255,6 +258,48 @@ private struct LargestFilesCard: View {
                     }
                     .buttonStyle(.plain)
                     .help("Open \(file.path)")
+                }
+            }
+        }
+    }
+}
+
+/// Files ranked by commits × lines of code: large files that change often are worth splitting up.
+private struct HotspotsCard: View {
+    let root: String
+    let hotspots: [Hotspot]
+
+    var body: some View {
+        InsightCard(title: "Hotspots", subtitle: String(localized: "large files that change often")) {
+            let maximum = max(hotspots.map(\.score).max() ?? 1, 1)
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(hotspots, id: \.path) { hotspot in
+                    Button {
+                        NSWorkspace.shared.open(URL(fileURLWithPath: root).appending(path: hotspot.path))
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text(hotspot.path)
+                                    .font(.callout)
+                                    .lineLimit(1)
+                                    .truncationMode(.head)
+                                Spacer()
+                                Text("\(hotspot.commits) changes · \(hotspot.codeLines) lines of code")
+                                    .font(.callout.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize()
+                            }
+                            GeometryReader { proxy in
+                                Capsule()
+                                    .fill(Color(hex: hotspot.color))
+                                    .frame(width: proxy.size.width * Double(hotspot.score) / Double(maximum))
+                            }
+                            .frame(height: 4)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Open \(hotspot.path)")
                 }
             }
         }
