@@ -66,6 +66,10 @@ struct NavigationManagerView: View {
             MergedBranchesSheet(request: request)
                 .environment(dataStore)
         }
+        .sheet(isPresented: Binding(get: { dataStore.showsDerivedData }, set: { dataStore.showsDerivedData = $0 })) {
+            DerivedDataSheet()
+                .environment(dataStore)
+        }
         .sheet(item: Binding(get: { dataStore.languageSort }, set: { dataStore.languageSort = $0 })) { request in
             LanguageSortSheet(request: request)
                 .environment(dataStore)

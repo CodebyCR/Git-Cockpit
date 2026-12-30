@@ -94,6 +94,9 @@ struct CommandMenuView: Commands {
             Button("Clean Up Merged Branches…") {
                 dataStore.branchCleanup = .allRepositories
             }
+            Button("Clean Up DerivedData…") {
+                dataStore.showsDerivedData = true
+            }
             Button("Sort by Language…") {
                 chooseFolderAndSortByLanguage()
             }

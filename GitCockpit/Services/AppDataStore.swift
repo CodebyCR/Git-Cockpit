@@ -316,6 +316,8 @@ final class AppDataStore {
     var branchCleanup: BranchCleanupRequest?
     /// Shows the "Sort by Language" sheet.
     var languageSort: LanguageSortRequest?
+    /// Shows the DerivedData sheet.
+    var showsDerivedData = false
 
     /// Repository paths currently being moved (a move across volumes copies and can take a while).
     private(set) var movingPaths: Set<String> = []

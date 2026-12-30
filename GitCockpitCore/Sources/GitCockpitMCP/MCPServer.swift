@@ -353,6 +353,9 @@ public final class MCPServer: Sendable {
         case "list_references", "add_reference", "update_reference", "delete_reference", "sync_reference_issues":
             return try await runReferenceTool(name, arguments)
 
+        case "find_derived_data", "delete_derived_data":
+            return try await runDerivedDataTool(name, arguments)
+
         case "set_favorite":
             let project = try store.findRepository(try arguments.requiredString("project"))
             let favorite = arguments.bool("favorite") ?? true
@@ -1094,7 +1097,7 @@ extension MCPServer {
             ],
             required: ["project"]
         )
-    ] + sharedNoteTools + referenceTools }
+    ] + sharedNoteTools + referenceTools + derivedDataTools }
 
     private static var columnProperty: [String: Any] { [
         "type": "string",

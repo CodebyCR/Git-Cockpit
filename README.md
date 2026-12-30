@@ -29,6 +29,7 @@ coding agents such as Claude Code can pick up cards and leave their handoffs on 
 - **GitHub issues:** load open issues as cards, or turn cards into issues. Moving a card to "Done"
   closes its issue, moving it out reopens it.
 - **Agents column:** handoffs, plans, status and reports that agents store through the MCP server.
+- **DerivedData:** finds Xcode's build folders, also those of projects that are long gone, and moves them to the Trash.
 - **References:** the forum posts, issues of other repositories and pages a project waits for or builds on,
   with a note and a status. Linked GitHub issues update theirs on their own.
 - **Shared notes:** what applies to every project, e.g. test devices, services or conventions, in one place.

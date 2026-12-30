@@ -56,6 +56,9 @@ COMMANDS
                                       which one to keep and which can be removed safely
   agents <project> [--json]           The agents column: handoffs, plans, status, reports
   agents show <id>                    One agent entry with its content
+  derived-data [--build-folders] [--json]
+                                      DerivedData folders in the locations and in Xcode's folder, with size
+  derived-data --delete <path>...     Move the given folders to the Trash (--permanently: delete, --force: even if in use)
   references <project> [--json]       External pages: forum posts, issues elsewhere, documentation
   notes [--json]                      The notes shared by all projects
   notes show <id>                     One shared note with its content
@@ -433,6 +436,40 @@ do {
     }
 }
 
+// MARK: - DerivedData
+
+@MainActor func derivedData(buildFolders: Bool, json: Bool) async throws {
+    let folders = try await store.derivedDataFolders(
+        xcodeFolder: CockpitStore.xcodeDerivedDataFolder, includeBuildFolders: buildFolders
+    )
+    if json { return try printJSON(folders) }
+    guard !folders.isEmpty else { return print("No DerivedData found.") }
+    for folder in folders {
+        var details = [folder.projectName ?? folder.workspacePath.map(tildePath) ?? "unknown project"]
+        if folder.isOrphan == true { details.append("project gone") }
+        if !folder.inUseBy.isEmpty { details.append("in use by " + folder.inUseBy.joined(separator: ", ")) }
+        if let date = folder.lastModified { details.append(relative(date)) }
+        print("\(folder.sizeInBytes.formatted(.byteCount(style: .file)))  \(tildePath(folder.path))")
+        print("    " + details.joined(separator: " · "))
+    }
+    print("\nTotal: \(folders.reduce(0) { $0 + $1.sizeInBytes }.formatted(.byteCount(style: .file)))")
+    print("Move folders to the Trash with: gitcockpit derived-data --delete <path>...")
+}
+
+@MainActor func deleteDerivedData(_ paths: [String], trash: Bool, force: Bool, json: Bool) async throws {
+    guard !paths.isEmpty else { fail("--delete needs the paths of the folders", code: 64) }
+    let results = try await store.deleteDerivedData(paths, trash: trash, force: force)
+    if json {
+        try printJSON(results)
+    } else {
+        for result in results {
+            print(result.error.map { "✗ \(tildePath(result.path)): \($0)" }
+                ?? "✓ \(tildePath(result.path)) \(trash ? "moved to the Trash" : "deleted")")
+        }
+    }
+    if results.contains(where: { !$0.isDeleted }) { exit(1) }
+}
+
 // MARK: - References
 
 @MainActor func references(_ project: String, json: Bool) throws {
@@ -561,6 +598,16 @@ do {
         } else {
             guard let project = arguments.first else { fail("agents needs a project", code: 64) }
             try agents(project, json: json)
+        }
+    case "derived-data":
+        let json = takeFlag("--json")
+        let buildFolders = takeFlag("--build-folders")
+        let permanently = takeFlag("--permanently")
+        let force = takeFlag("--force")
+        if takeFlag("--delete") {
+            try await deleteDerivedData(arguments, trash: !permanently, force: force, json: json)
+        } else {
+            try await derivedData(buildFolders: buildFolders, json: json)
         }
     case "references", "refs":
         let json = takeFlag("--json")

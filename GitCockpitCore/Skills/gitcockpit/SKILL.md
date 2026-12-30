@@ -79,6 +79,12 @@ scan.
 Every database has a built-in favorites tag (it can be renamed, not deleted). `set_favorite` adds or
 removes a project, and `list_projects` with `favorites_only` lists them.
 
+## DerivedData
+
+`find_derived_data` lists Xcode's build folders with size, project and `is_orphan` (the project no longer
+exists). Show the user what you would delete and ask first; `delete_derived_data` then moves the given `paths`
+to the Trash. Leave folders with `in_use_by` alone unless the user says otherwise.
+
 ## References
 
 `get_project` returns the project's open `references`: forum posts, issues and pull requests in other

@@ -31,6 +31,7 @@ gitcockpit sort-by-language <root>                # plan for one folder per lang
 gitcockpit auto-tags                              # update the automatic tags (Latest, Stale, …)
 gitcockpit agents <project>                       # the agents column: handoffs, plans, status, reports
 gitcockpit agents show <id>                       # one entry with its content
+gitcockpit derived-data [--delete <path>...]      # DerivedData folders with size; --delete moves them to the Trash
 gitcockpit references <project>                   # external pages: forum posts, issues elsewhere, docs
 gitcockpit notes [show <id>]                      # notes shared by all projects
 gitcockpit favorite <project> [--off]             # add to / remove from the favorites
@@ -123,6 +124,8 @@ Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json
 | `list_agent_entries` | The agents column of a project, optionally filtered by kind or card |
 | `read_agent_entry` | One entry with its full content |
 | `delete_agent_entry` | Remove an entry |
+| `find_derived_data` | Xcode's DerivedData folders with size, project and whether that still exists |
+| `delete_derived_data` | Move such folders to the Trash (`trash: false` deletes them) |
 | `list_references` | External pages of a project: forum posts, issues elsewhere, documentation (`open_only`) |
 | `add_reference` | Add a page with a note, optionally linked to a card; kind and title follow from the URL |
 | `update_reference` | Change title, kind, note, card or status (`open`) |
