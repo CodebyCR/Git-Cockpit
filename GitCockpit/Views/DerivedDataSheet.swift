@@ -44,7 +44,7 @@ struct DerivedDataSheet: View {
             Divider()
             footer
         }
-        .frame(minWidth: 600, idealWidth: 700, minHeight: 420, idealHeight: 540)
+        .frame(minWidth: 780, idealWidth: 820, minHeight: 420, idealHeight: 560)
         .task(id: Options(xcodeFolder: includeXcodeFolder, buildFolders: includeBuildFolders, run: run)) { await load() }
         .confirmationDialog("Delete \(selected.count) folder(s) for good?", isPresented: $isConfirmingDelete) {
             Button("Delete Permanently", role: .destructive) { Task { await delete(trash: false) } }
