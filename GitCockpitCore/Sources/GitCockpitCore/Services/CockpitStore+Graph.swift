@@ -12,12 +12,13 @@ extension CockpitStore {
     /// that have no open cards and that nothing names, links or depends on, unless
     /// `options.includeIdleRepositories` is set.
     public func projectGraph(options: ProjectGraphOptions = ProjectGraphOptions()) throws -> ProjectGraph {
-        let (repositories, cards, tags, repositoryTags, links) = try database.read {
+        let (repositories, cards, tags, repositoryTags, cardTags, links) = try database.read {
             (
                 try self.repositories(),
                 try database.query("SELECT * FROM card ORDER BY repository_id, position, id;").map(Self.card),
                 try self.tags(),
                 try repositoryTagIDs(),
+                try cardTagIDs(),
                 try cardLinks()
             )
         }
@@ -90,9 +91,9 @@ extension CockpitStore {
         }
 
         let tagsByID = Dictionary(uniqueKeysWithValues: tags.map { ($0.id, $0) })
-        for (repositoryID, tagIDs) in repositoryTags {
-            let project = ProjectGraph.repositoryNodeID(repositoryID)
-            guard graph.nodes[project] != nil else { continue }
+        let tagged = repositoryTags.map { (ProjectGraph.repositoryNodeID($0.key), $0.value) }
+            + cardTags.map { (ProjectGraph.cardNodeID($0.key), $0.value) }
+        for (owner, tagIDs) in tagged where graph.nodes[owner] != nil {
             for tagID in tagIDs {
                 guard let tag = tagsByID[tagID], options.includeAutomaticTags || !tag.isAutomatic else { continue }
                 let id = ProjectGraph.tagNodeID(tag.id)
@@ -103,7 +104,7 @@ extension CockpitStore {
                         automatic: tag.isAutomatic
                     ))
                 }
-                graph.add(edge: project, id, .tagged)
+                graph.add(edge: owner, id, .tagged)
             }
         }
         return graph.build()

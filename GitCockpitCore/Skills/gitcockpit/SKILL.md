@@ -79,6 +79,16 @@ scan.
 Every database has a built-in favorites tag (it can be renamed, not deleted). `set_favorite` adds or
 removes a project, and `list_projects` with `favorites_only` lists them.
 
+## Tags
+
+Write `#word` in a card's title or body to tag the card; its project then shows the tag too. The tag is
+created if it is new, so look at `list_tags` first and reuse one: `#game-boy` is the tag "Game Boy", and case
+doesn't matter. Taking the word out removes the tag from the card. Put anything that starts with `#` but is no
+tag (`#include`, `#Preview`) in backticks. `#12` is an issue or card, never a tag.
+
+`tag_project` and `untag_project` change the tags assigned to a project itself and keep the others.
+`search` with `#word` finds the projects and cards that carry a tag.
+
 ## Automatic tags
 
 Besides favorites, every database has four built-in tags Git Cockpit assigns itself from the commit
@@ -92,7 +102,7 @@ They cannot be set by hand; `refresh_auto_tags` recomputes them.
 Its edges are:
 
 - `belongs_to`: card → its project
-- `tagged`: project → tag
+- `tagged`: project or card → tag
 - `mentions`: card or project notes → the card or project the text names. `evidence` holds the
   matched text, e.g. `#12`, `card 179`, owner/repo, an issue URL or a project name.
 - `depends_on`: project → a project its Swift package depends on. `evidence` holds the file.

@@ -59,6 +59,14 @@ a **status** they keep current, or a **report**. Entries are Markdown, JSON or t
 to a card and carry the agent's name and session link. `get_project` returns the latest handoff in
 full, so the next session (or a human in the app) continues where the last one stopped.
 
+## Tags
+
+A project has tags assigned to it and shows those of its cards as well. A card gets its tags from the
+`#words` in its title and body when it is saved, in the app as well as through `add_card` and `update_card`:
+`#performance` creates the tag if there is none, `#game-boy` finds the tag "Game Boy". Take the word out
+and the tag leaves the card, and the project once no other card names it. Numbers (`#12`), headings, code,
+URLs and color values are no tags, and imported GitHub issues are not read.
+
 ## Register the MCP server
 
 Claude Code, in one step:
@@ -113,6 +121,9 @@ Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json
 | `list_agent_entries` | The agents column of a project, optionally filtered by kind or card |
 | `read_agent_entry` | One entry with its full content |
 | `delete_agent_entry` | Remove an entry |
+| `list_tags` | All tags with color and how many projects and cards carry them |
+| `create_tag` | Create a tag (`color` as `#RRGGBB`, otherwise one no other tag uses) |
+| `tag_project` / `untag_project` | Add tags to a project or take them off, without touching its other tags |
 | `set_favorite` | Add a project to the favorites (built-in tag) or remove it |
 | `refresh_auto_tags` | Recompute the automatic tags from the commit activity |
 | `project_stats` | Language shares, lines per language (code/comment/blank), largest files, TODOs, git summary and optional growth history and hotspots (via [Project-Info](https://github.com/CodebyCR/Project-Info)) |

@@ -177,6 +177,24 @@ enum Schema {
             ON card_link (card_id, IFNULL(target_card_id, 0), IFNULL(target_repository_id, 0), kind);
         CREATE INDEX card_link_target_card ON card_link (target_card_id);
         CREATE INDEX card_link_target_repository ON card_link (target_repository_id);
+        """,
+        // v6: tags of cards, from the `#words` in their text. `project_tag` is what a project shows: its
+        // own tags and those of its cards. Only the two tables are written. A later migration that rebuilds
+        // `card` has to drop the view first and create it again.
+        """
+        CREATE TABLE card_tag (
+            card_id  INTEGER NOT NULL REFERENCES card(id) ON DELETE CASCADE,
+            tag_id   INTEGER NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
+            PRIMARY KEY (card_id, tag_id)
+        );
+
+        CREATE INDEX card_tag_tag ON card_tag (tag_id);
+
+        CREATE VIEW project_tag AS
+            SELECT repository_id, tag_id FROM repository_tag
+            UNION
+            SELECT card.repository_id, card_tag.tag_id
+            FROM card_tag JOIN card ON card.id = card_tag.card_id;
         """
     ]
 

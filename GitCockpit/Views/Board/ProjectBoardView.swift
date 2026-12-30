@@ -18,6 +18,7 @@ struct ProjectDetailView: View {
     private var dataStore
 
     @State private var cards: [Card] = []
+    @State private var cardTags: [Int64: [TagModel]] = [:]
     @State private var agentEntries: [AgentEntry] = []
     @State private var editingCard: CardEditRequest?
     @State private var viewingEntry: AgentEntry?
@@ -116,6 +117,7 @@ struct ProjectDetailView: View {
                         BoardColumnView(
                             column: column,
                             cards: cards.filter { $0.status == status },
+                            cardTags: cardTags,
                             width: columnWidth,
                             selectedCardID: selectedCardID,
                             addField: $addField,
@@ -244,6 +246,7 @@ struct ProjectDetailView: View {
     /// Cards and the agents column; MCP writes arrive through `dataStore.revision`.
     private func loadCards() {
         cards = (try? dataStore.store.cards(repositoryID: repositoryID)) ?? []
+        cardTags = dataStore.cardTags(repositoryID: repositoryID)
         agentEntries = (try? dataStore.store.agentEntries(repositoryID: repositoryID)) ?? []
     }
 

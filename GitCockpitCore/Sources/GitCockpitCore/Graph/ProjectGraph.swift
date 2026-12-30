@@ -46,7 +46,7 @@ public struct ProjectGraph: Codable, Hashable, Sendable {
     public enum EdgeKind: String, Codable, Sendable, CaseIterable {
         /// card → its project
         case belongsTo = "belongs_to"
-        /// project → tag
+        /// project or card → tag. A project also has the tags of its cards.
         case tagged
         /// card or project (notes) → the card or project its text names
         case mentions

@@ -32,7 +32,8 @@ coding agents such as Claude Code can pick up cards and leave their handoffs on 
 - **Graph:** the open work as a network in 3D: projects, open cards and tags, joined by mentions,
   package dependencies and links between cards. For all projects, or for one and its surroundings.
 - **Insights:** languages, lines of code, growth, largest files, hotspots (large files that change often), contributors and TODOs of a clone.
-- **Search and tags:** search across projects, cards and notes, or by `#tag`. Favorites and activity
+- **Search and tags:** search across projects, cards and notes, or by `#tag`. Write `#word` in a card to
+  tag it and its project. Favorites and activity
   tags such as "Latest" and "Stale" are built in.
 - **Tidying up:** find duplicate clones and which of them can be deleted safely, delete merged
   branches (locally, and on origin if you want), sort repositories into one folder per language.

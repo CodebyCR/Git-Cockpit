@@ -440,7 +440,7 @@ private struct SidebarHeader: View {
 }
 
 /// Wraps its children onto new lines, like text.
-private struct FlowLayout: Layout {
+struct FlowLayout: Layout {
     var spacing: CGFloat = 6
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {

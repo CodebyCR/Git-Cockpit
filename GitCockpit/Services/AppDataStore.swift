@@ -44,7 +44,9 @@ final class AppDataStore {
     private(set) var insights: [String: ProjectReport] = [:]
     private(set) var insightsInProgress: Set<String> = []
 
+    /// Tags a project shows (its own and those of its cards), and only its own.
     private var repositoryTagIDs: [Int64: [Int64]] = [:]
+    private var assignedTagIDs: [Int64: [Int64]] = [:]
     /// Lookups the library cards hit on every render, rebuilt in `reload()` instead of
     /// scanning arrays or querying SQLite per card.
     private var wrapperByPath: [String: RepositoryWrapper] = [:]
@@ -129,6 +131,7 @@ final class AppDataStore {
             uniquingKeysWith: { first, _ in first }
         )
         repositoryTagIDs = snapshot.repositoryTagIDs
+        assignedTagIDs = snapshot.assignedTagIDs
         cardCountsByWrapper = snapshot.cardCounts
         columns = snapshot.columns
         agentEntryCountsByWrapper = snapshot.agentEntryCounts
@@ -478,7 +481,7 @@ final class AppDataStore {
     func addTag(_ tag: TagModel, toRepositoryAt path: String) -> Bool {
         guard !tag.isAutomatic else { return false }
         guard let repository = repositories.first(where: { $0.pathToRoot == path }) else { return false }
-        let current = tags(for: repository)
+        let current = assignedTags(for: repository)
         guard !current.contains(where: { $0.id == tag.id }) else { return true }
         setTags(current + [tag], for: repository)
         return true
@@ -512,10 +515,23 @@ final class AppDataStore {
         agentEntryCountsByWrapper[id] ?? 0
     }
 
+    /// Everything the project shows, including the tags of its cards.
     func tags(for repository: RepositoryModel) -> [TagModel] {
         guard let wrapper = wrapper(for: repository) else { return [] }
         let ids = repositoryTagIDs[wrapper.id] ?? []
         return ids.compactMap { tagByID[$0] }
+    }
+
+    /// Only the tags assigned to the project itself: those can be changed there.
+    func assignedTags(for repository: RepositoryModel) -> [TagModel] {
+        guard let wrapper = wrapper(for: repository) else { return [] }
+        return (assignedTagIDs[wrapper.id] ?? []).compactMap { tagByID[$0] }
+    }
+
+    /// Tags per card of a project, by name.
+    func cardTags(repositoryID: Int64) -> [Int64: [TagModel]] {
+        let ids = (try? store.cardTagIDs(repositoryID: repositoryID)) ?? [:]
+        return ids.mapValues { $0.compactMap { tagByID[$0] }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending } }
     }
 
     func setTags(_ newTags: [TagModel], for repository: RepositoryModel) {
@@ -525,7 +541,7 @@ final class AppDataStore {
 
     func tagsBinding(for repository: RepositoryModel) -> Binding<[TagModel]> {
         Binding(
-            get: { self.tags(for: repository) },
+            get: { self.assignedTags(for: repository) },
             set: { self.setTags($0, for: repository) }
         )
     }

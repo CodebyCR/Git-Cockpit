@@ -180,15 +180,7 @@ public final class CockpitStore: @unchecked Sendable {
     /// Names an existing tag may already carry for favorites (compared case-insensitively).
     static let favoriteTagNames = ["Favoriten", "Favorit", "Favorites", "Favorite", "Favourites", "Favourite"]
 
-    /// Tag ids per repository wrapper id.
-    public func repositoryTagIDs() throws -> [Int64: [Int64]] {
-        var result: [Int64: [Int64]] = [:]
-        for row in try database.query("SELECT repository_id, tag_id FROM repository_tag;") {
-            result[row.int64("repository_id")!, default: []].append(row.int64("tag_id")!)
-        }
-        return result
-    }
-
+    /// Replaces the tags assigned to a project. Tags of its cards are not affected.
     public func setTags(_ tagIDs: [Int64], forRepository repositoryID: Int64) throws {
         try database.transaction {
             // Automatic tags are kept: Git Cockpit assigns them (`refreshAutoTags`), not the caller.
@@ -353,8 +345,11 @@ public final class CockpitStore: @unchecked Sendable {
         return result
     }
 
+    /// - Parameter readsTags: Tags the card with the `#words` in its text (see `HashTags`).
     @discardableResult
-    public func addCard(repositoryID: Int64, title: String, body: String = "", status: CardStatus = .todo) throws -> Card {
+    public func addCard(
+        repositoryID: Int64, title: String, body: String = "", status: CardStatus = .todo, readsTags: Bool = true
+    ) throws -> Card {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { throw CockpitError.invalidInput("Card title must not be empty.") }
         guard try repository(id: repositoryID) != nil else { throw CockpitError.notFound("project #\(repositoryID)") }
@@ -369,13 +364,16 @@ public final class CockpitStore: @unchecked Sendable {
                 """,
                 [repositoryID, title, body, status.rawValue, try nextPosition(repositoryID, status), now, now]
             )
-            return try card(id: database.lastInsertRowID)
+            let card = try card(id: database.lastInsertRowID)
+            if readsTags { try updateTags(of: card) }
+            return card
         }
     }
 
     @discardableResult
     public func updateCard(id: Int64, title: String? = nil, body: String? = nil) throws -> Card {
-        var current = try card(id: id)
+        let previous = try card(id: id)
+        var current = previous
         if let title {
             let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { throw CockpitError.invalidInput("Card title must not be empty.") }
@@ -383,11 +381,17 @@ public final class CockpitStore: @unchecked Sendable {
         }
         if let body { current.body = body }
 
-        try database.run(
-            "UPDATE card SET title = ?, body = ?, updated_at = ? WHERE id = ?;",
-            [current.title, current.body, Date.now, id]
-        )
-        return try card(id: id)
+        return try database.transaction {
+            try database.run(
+                "UPDATE card SET title = ?, body = ?, updated_at = ? WHERE id = ?;",
+                [current.title, current.body, Date.now, id]
+            )
+            // Imported issues are not tagged; saving one without a change must not do it either.
+            if !previous.hasIssue || previous.title != current.title || previous.body != current.body {
+                try updateTags(of: current)
+            }
+            return try card(id: id)
+        }
     }
 
     /// Moves a card to `status`, at `index` within that column (end of column if nil).
@@ -452,7 +456,9 @@ public final class CockpitStore: @unchecked Sendable {
                     repositoryID: repositoryID,
                     title: title.isEmpty ? "#\(issue.number)" : title,
                     body: issue.body ?? "",
-                    status: .issues
+                    status: .issues,
+                    // `#words` in an issue were not written with the user's tags in mind.
+                    readsTags: false
                 )
                 imported.append(try linkIssue(cardID: card.id, number: issue.number, url: issue.htmlURL, state: issue.state))
                 known.insert(issue.number)

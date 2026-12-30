@@ -105,7 +105,7 @@ extension CockpitStore {
     /// Search over project names, paths, GitHub names, tags, card titles/bodies and notes that ignores
     /// case, diacritics, spaces and punctuation (see `SearchKey`): "Git Cockpit" finds "Git-Cockpit".
     /// A query starting with `#` searches tags only: `#swift` finds the tags starting with "swift"
-    /// and the projects that carry them.
+    /// and the projects and cards that carry them.
     public func search(_ query: String, limit: Int = 50) throws -> SearchResults {
         var trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let tagsOnly = trimmed.hasPrefix("#")
@@ -133,12 +133,17 @@ extension CockpitStore {
         let tagIDs = results.tags.map(\.id)
         let tagged = tagIDs.isEmpty ? [] : try database.query("""
             SELECT DISTINCT w.* FROM repository_wrapper w
-            JOIN repository_tag rt ON rt.repository_id = w.id
+            JOIN project_tag rt ON rt.repository_id = w.id
             WHERE rt.tag_id IN (\(tagIDs.map(String.init).joined(separator: ",")))
             ORDER BY w.name COLLATE NOCASE LIMIT ?1;
             """, [limit]).map(Self.repository)
         if tagsOnly {
             results.projects = tagged
+            results.cards = tagIDs.isEmpty ? [] : try database.query("""
+                SELECT * FROM card WHERE id IN (
+                    SELECT card_id FROM card_tag WHERE tag_id IN (\(tagIDs.map(String.init).joined(separator: ",")))
+                ) ORDER BY updated_at DESC LIMIT ?1;
+                """, [limit]).map(Self.card)
             return results
         }
 

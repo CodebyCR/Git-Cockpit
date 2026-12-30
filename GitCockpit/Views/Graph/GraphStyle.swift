@@ -84,7 +84,9 @@ extension ProjectGraph.Edge {
         let outgoing = source == id
         switch kind {
         case .belongsTo: return outgoing ? "belongs to" : "card"
-        case .tagged: return outgoing ? "tag" : "tagged project"
+        case .tagged:
+            if outgoing { return "tag" }
+            return source.hasPrefix("card:") ? "tagged card" : "tagged project"
         case .mentions: return outgoing ? "mentions" : "mentioned by"
         case .dependsOn: return outgoing ? "depends on" : "used by"
         case .linked: return (linkKind ?? .relates).relation(outgoing: outgoing)

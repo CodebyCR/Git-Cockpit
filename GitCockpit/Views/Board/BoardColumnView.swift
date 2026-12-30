@@ -22,6 +22,7 @@ struct ColumnActions {
 struct BoardColumnView: View {
     let column: BoardColumn
     let cards: [Card]
+    var cardTags: [Int64: [TagModel]] = [:]
     var width: CGFloat = 260
     var selectedCardID: Int64?
     var addField: FocusState<CardStatus?>.Binding
@@ -64,10 +65,10 @@ struct BoardColumnView: View {
                 ScrollView {
                     LazyVStack(spacing: 8) {
                         ForEach(cards) { card in
-                            CardView(card: card, isSelected: card.id == selectedCardID)
+                            CardView(card: card, tags: cardTags[card.id] ?? [], isSelected: card.id == selectedCardID)
                                 .onTapGesture { onOpen(card) }
                                 .draggable(String(card.id)) {
-                                    CardView(card: card).frame(width: 240).opacity(0.9)
+                                    CardView(card: card, tags: cardTags[card.id] ?? []).frame(width: 240).opacity(0.9)
                                 }
                                 .dropDestination(for: String.self) { items, _ in
                                     guard let id = items.first.flatMap(Int64.init) else { return false }
@@ -203,6 +204,7 @@ struct BoardColumnView: View {
 
 private struct CardView: View {
     let card: Card
+    var tags: [TagModel] = []
     var isSelected = false
 
     @State private var isHovered = false
@@ -222,6 +224,12 @@ private struct CardView: View {
 
             if let number = card.issueNumber {
                 IssueBadge(number: number, state: card.issueState, url: card.issueURL)
+            }
+
+            if !tags.isEmpty {
+                FlowLayout(spacing: 4) {
+                    ForEach(tags) { TagSearchButton(tag: $0, size: .small) }
+                }
             }
         }
         .padding(12)
