@@ -69,8 +69,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/CodebyCR/Swift-Hotfolder.git",
       "state" : {
-        "revision" : "1547dbd22549b3c0b563d1a0cc2a3d9548a96158",
-        "version" : "2.0.0"
+        "revision" : "91a82a55ac1dd1046dca989380b71126ef180e56",
+        "version" : "2.2.1"
       }
     },
     {

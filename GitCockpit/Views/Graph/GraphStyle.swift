@@ -42,6 +42,8 @@ enum GraphStyle {
             return projectColor(node.repositoryID ?? 0, light: true)
         case .tag:
             return node.color.map { Color(red: $0.red, green: $0.green, blue: $0.blue) } ?? .gray
+        case .reference:
+            return ProjectGraph.EdgeKind.references.color
         }
     }
 }
@@ -56,6 +58,7 @@ extension ProjectGraph.EdgeKind {
         case .mentions: .cyan
         case .dependsOn: .orange
         case .linked: .pink
+        case .references: .teal
         }
     }
 
@@ -63,7 +66,7 @@ extension ProjectGraph.EdgeKind {
     var isDirected: Bool {
         switch self {
         case .belongsTo, .tagged: false
-        case .mentions, .dependsOn, .linked: true
+        case .mentions, .dependsOn, .linked, .references: true
         }
     }
 
@@ -74,6 +77,7 @@ extension ProjectGraph.EdgeKind {
         case .mentions: "Mentions"
         case .dependsOn: "Dependencies"
         case .linked: "Links"
+        case .references: "References"
         }
     }
 }
@@ -84,9 +88,12 @@ extension ProjectGraph.Edge {
         let outgoing = source == id
         switch kind {
         case .belongsTo: return outgoing ? "belongs to" : "card"
-        case .tagged: return outgoing ? "tag" : "tagged project"
+        case .tagged:
+            if outgoing { return "tag" }
+            return source.hasPrefix("card:") ? "tagged card" : "tagged project"
         case .mentions: return outgoing ? "mentions" : "mentioned by"
         case .dependsOn: return outgoing ? "depends on" : "used by"
+        case .references: return outgoing ? "refers to" : "referred to by"
         case .linked: return (linkKind ?? .relates).relation(outgoing: outgoing)
         }
     }
@@ -108,6 +115,7 @@ extension ProjectGraph.NodeKind {
         case .repository: "folder.fill"
         case .card: "rectangle.portrait.fill"
         case .tag: "tag.fill"
+        case .reference: "link"
         }
     }
 }

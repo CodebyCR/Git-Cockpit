@@ -119,6 +119,30 @@ public struct IssueSyncService: Sendable {
         return changed
     }
 
+    /// Reads the state of references that are GitHub issues or pull requests (optionally of one project).
+    /// One that can't be read (deleted, private) doesn't stop the others.
+    @discardableResult
+    public func syncReferences(repositoryID: Int64? = nil) async throws -> (changed: [ProjectReference], errors: [String]) {
+        let references = try store.references(repositoryID: repositoryID)
+            .compactMap { reference in reference.gitHubIssue.map { (reference.id, $0) } }
+        guard !references.isEmpty else { return ([], []) }
+        let token = try requireToken()
+
+        var changed: [ProjectReference] = []
+        var errors: [String] = []
+        for (id, target) in references {
+            do {
+                let issue = try await client.issue(token: token, repository: target.repository, number: target.number)
+                if try store.applyRemoteState(issue.state, title: issue.title, toReference: id) {
+                    changed.append(try store.reference(id: id))
+                }
+            } catch {
+                errors.append("\(target.repository)#\(target.number): \(error.localizedDescription)")
+            }
+        }
+        return (changed, errors)
+    }
+
     // MARK: Private
 
     private func requireToken() throws -> String {

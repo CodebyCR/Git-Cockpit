@@ -29,10 +29,17 @@ coding agents such as Claude Code can pick up cards and leave their handoffs on 
 - **GitHub issues:** load open issues as cards, or turn cards into issues. Moving a card to "Done"
   closes its issue, moving it out reopens it.
 - **Agents column:** handoffs, plans, status and reports that agents store through the MCP server.
+- **Remove projects:** keep the folder (it is ignored from then on, see Settings → Projects) or move it to the Trash.
+  An ignored folder that you move in Finder shows up again at its new place.
+- **DerivedData:** finds Xcode's build folders, also those of projects that are long gone, and moves them to the Trash.
+- **References:** the forum posts, issues of other repositories and pages a project waits for or builds on,
+  with a note and a status. Linked GitHub issues update theirs on their own.
+- **Shared notes:** what applies to every project, e.g. test devices, services or conventions, in one place.
 - **Graph:** the open work as a network in 3D: projects, open cards and tags, joined by mentions,
   package dependencies and links between cards. For all projects, or for one and its surroundings.
 - **Insights:** languages, lines of code, growth, largest files, hotspots (large files that change often), contributors and TODOs of a clone.
-- **Search and tags:** search across projects, cards and notes, or by `#tag`. Favorites and activity
+- **Search and tags:** search across projects, cards and notes, or by `#tag`. Write `#word` in a card to
+  tag it and its project. Favorites and activity
   tags such as "Latest" and "Stale" are built in.
 - **Tidying up:** find duplicate clones and which of them can be deleted safely, delete merged
   branches (locally, and on origin if you want), sort repositories into one folder per language.

@@ -44,7 +44,9 @@ final class AppDataStore {
     private(set) var insights: [String: ProjectReport] = [:]
     private(set) var insightsInProgress: Set<String> = []
 
+    /// Tags a project shows (its own and those of its cards), and only its own.
     private var repositoryTagIDs: [Int64: [Int64]] = [:]
+    private var assignedTagIDs: [Int64: [Int64]] = [:]
     /// Lookups the library cards hit on every render, rebuilt in `reload()` instead of
     /// scanning arrays or querying SQLite per card.
     private var wrapperByPath: [String: RepositoryWrapper] = [:]
@@ -53,6 +55,10 @@ final class AppDataStore {
     /// The board's columns, left to right (shared by every project).
     private(set) var columns: [BoardColumn] = []
     private var agentEntryCountsByWrapper: [Int64: Int] = [:]
+    /// Clones that scans skip.
+    private(set) var ignoredPaths: [IgnoredPath] = []
+    /// Notes that apply to all projects, by title.
+    private(set) var sharedNotes: [SharedNote] = []
 
     @ObservationIgnored let store: CockpitStore
     @ObservationIgnored let issues: IssueSyncService
@@ -61,7 +67,6 @@ final class AppDataStore {
     /// FSEvents via Swift-Hotfolder: database folder and all locations.
     @ObservationIgnored private let watcher = CockpitWatcher()
     @ObservationIgnored private var watchUpdate: Task<Void, Never>?
-    @ObservationIgnored private var rescanTask: Task<Void, Never>?
     @ObservationIgnored private var scanGeneration = 0
     @ObservationIgnored private var hasLoaded = false
     @ObservationIgnored private var reloadGeneration = 0
@@ -129,9 +134,13 @@ final class AppDataStore {
             uniquingKeysWith: { first, _ in first }
         )
         repositoryTagIDs = snapshot.repositoryTagIDs
+        assignedTagIDs = snapshot.assignedTagIDs
         cardCountsByWrapper = snapshot.cardCounts
         columns = snapshot.columns
         agentEntryCountsByWrapper = snapshot.agentEntryCounts
+        sharedNotes = snapshot.sharedNotes
+        let ignoredChanged = ignoredPaths != snapshot.ignoredPaths
+        ignoredPaths = snapshot.ignoredPaths
         lastDataVersion = snapshot.dataVersion
         revision += 1
 
@@ -142,7 +151,7 @@ final class AppDataStore {
             updateWatchedFolders()
         }
         // The first snapshot brings the locations, so the first scan starts here.
-        if !wasLoaded || pathsChanged || hasNewExternalRepositories() {
+        if !wasLoaded || pathsChanged || ignoredChanged || hasNewExternalRepositories() {
             Task { await refreshRepositories() }
         }
     }
@@ -161,8 +170,8 @@ final class AppDataStore {
     }
 
     /// Reacts to file system events instead of polling: a database write from the CLI or MCP server
-    /// (a changed `data_version` means another connection committed) and `.git` folders that appear or
-    /// disappear in a location (clone or delete in Finder/Terminal).
+    /// (a changed `data_version` means another connection committed) and repositories that appear, disappear
+    /// or move in a location (Finder/Terminal). The watcher reports those once they have settled.
     private func watchExternalChanges() {
         watchTask = Task { [weak self, watcher] in
             for await event in watcher.events {
@@ -173,7 +182,8 @@ final class AppDataStore {
                         self.reload()
                     }
                 case .repositories:
-                    self.scheduleRescan()
+                    // Not awaited: a scan takes seconds, and database changes must not wait for it.
+                    Task { await self.refreshRepositories() }
                 }
             }
         }
@@ -193,16 +203,6 @@ final class AppDataStore {
             } catch {
                 self?.errorMessage = String(localized: "Watching folders failed: \(error.userMessage)")
             }
-        }
-    }
-
-    /// A clone writes many files; wait until it settles, then scan once.
-    private func scheduleRescan() {
-        rescanTask?.cancel()
-        rescanTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1))
-            guard !Task.isCancelled else { return }
-            await self?.refreshRepositories()
         }
     }
 
@@ -233,18 +233,57 @@ final class AppDataStore {
 
     // MARK: Local repositories
 
+    /// Moves in progress. A scan in between would find a moved folder before its project has the new
+    /// path, and every scan of a large location costs seconds.
+    @ObservationIgnored private var pausedScans = 0
+
+    /// Runs `moves` without scans in between, then reloads and scans once.
+    private func withPausedScans<Result: Sendable>(_ moves: () async throws -> Result) async throws -> Result {
+        pausedScans += 1
+        // Drops the result of a scan that is already running.
+        scanGeneration += 1
+        let result: Swift.Result<Result, any Error>
+        do {
+            result = .success(try await moves())
+        } catch {
+            result = .failure(error)
+        }
+        pausedScans -= 1
+        reload()
+        await refreshRepositories()
+        return try result.get()
+    }
+
+    /// Moves the entries of `plan` at `paths` into their language folders, off the main actor.
+    func applyLanguageSort(
+        _ plan: [LanguageMove], root: String, only paths: Set<String>,
+        onProgress: @escaping @MainActor (LanguageMove) -> Void
+    ) async throws -> [LanguageMove] {
+        let store = store
+        return try await withPausedScans {
+            try await Task.detached {
+                try store.applyLanguageSort(plan, root: root, only: paths) { move in
+                    Task { @MainActor in onProgress(move) }
+                }
+            }.value
+        }
+    }
+
     func refreshRepositories() async {
+        guard pausedScans == 0 else { return }
         let paths = searchPaths
         scanGeneration += 1
         let generation = scanGeneration
         isScanning = true
 
-        let scanned = await GitRepoHandler.getGitRepositories(from: paths)
+        let scanned = await GitRepoHandler.getGitRepositories(from: paths, skipping: Set(ignoredPaths.map(\.path)))
 
         // A newer scan (e.g. after adding another path) supersedes this one.
         guard generation == scanGeneration else { return }
         // A rescan that finds the same clones leaves the library alone instead of redrawing every card.
         if repositories != scanned { repositories = scanned }
+        // Ignored clones count as known, or every change of them would look like a new one.
+        await watcher.setRepositories(scanned.map(\.pathToRoot) + ignoredPaths.map(\.path))
         isScanning = false
 
         // Every local clone becomes (or stays) a project; empty projects of clones that are gone or
@@ -273,6 +312,10 @@ final class AppDataStore {
     var branchCleanup: BranchCleanupRequest?
     /// Shows the "Sort by Language" sheet.
     var languageSort: LanguageSortRequest?
+    /// Shows the "Remove Project" sheet.
+    var projectRemoval: RemoveProjectRequest?
+    /// Shows the DerivedData sheet.
+    var showsDerivedData = false
 
     /// Repository paths currently being moved (a move across volumes copies and can take a while).
     private(set) var movingPaths: Set<String> = []
@@ -287,17 +330,16 @@ final class AppDataStore {
 
         let store = store
         do {
-            let result = try await Task.detached {
-                try store.moveLocalRepository(at: path, into: folder)
-            }.value
+            let result = try await withPausedScans {
+                try await Task.detached {
+                    try store.moveLocalRepository(at: path, into: folder)
+                }.value
+            }
             insights[result.newPath] = insights.removeValue(forKey: path)
             errorMessage = nil
         } catch {
             errorMessage = String(localized: "Moving \(repository.displayName) failed: \(error.userMessage)")
         }
-        // Picks up a new location and rescans; the watcher would notice too, but later.
-        reload()
-        await refreshRepositories()
     }
 
     /// Asks for a destination folder and moves the repository there.
@@ -442,7 +484,7 @@ final class AppDataStore {
     func addTag(_ tag: TagModel, toRepositoryAt path: String) -> Bool {
         guard !tag.isAutomatic else { return false }
         guard let repository = repositories.first(where: { $0.pathToRoot == path }) else { return false }
-        let current = tags(for: repository)
+        let current = assignedTags(for: repository)
         guard !current.contains(where: { $0.id == tag.id }) else { return true }
         setTags(current + [tag], for: repository)
         return true
@@ -476,10 +518,23 @@ final class AppDataStore {
         agentEntryCountsByWrapper[id] ?? 0
     }
 
+    /// Everything the project shows, including the tags of its cards.
     func tags(for repository: RepositoryModel) -> [TagModel] {
         guard let wrapper = wrapper(for: repository) else { return [] }
         let ids = repositoryTagIDs[wrapper.id] ?? []
         return ids.compactMap { tagByID[$0] }
+    }
+
+    /// Only the tags assigned to the project itself: those can be changed there.
+    func assignedTags(for repository: RepositoryModel) -> [TagModel] {
+        guard let wrapper = wrapper(for: repository) else { return [] }
+        return (assignedTagIDs[wrapper.id] ?? []).compactMap { tagByID[$0] }
+    }
+
+    /// Tags per card of a project, by name.
+    func cardTags(repositoryID: Int64) -> [Int64: [TagModel]] {
+        let ids = (try? store.cardTagIDs(repositoryID: repositoryID)) ?? [:]
+        return ids.mapValues { $0.compactMap { tagByID[$0] }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending } }
     }
 
     func setTags(_ newTags: [TagModel], for repository: RepositoryModel) {
@@ -489,7 +544,7 @@ final class AppDataStore {
 
     func tagsBinding(for repository: RepositoryModel) -> Binding<[TagModel]> {
         Binding(
-            get: { self.tags(for: repository) },
+            get: { self.assignedTags(for: repository) },
             set: { self.setTags($0, for: repository) }
         )
     }
@@ -498,13 +553,14 @@ final class AppDataStore {
 // MARK: - Project detail
 
 enum ProjectTab: String, CaseIterable, Identifiable {
-    case board, notes, insights, graph
+    case board, notes, references, insights, graph
     var id: Self { self }
 
     var title: LocalizedStringKey {
         switch self {
         case .board: "Board"
         case .notes: "Notes"
+        case .references: "References"
         case .insights: "Insights"
         case .graph: "Graph"
         }
@@ -514,6 +570,7 @@ enum ProjectTab: String, CaseIterable, Identifiable {
         switch self {
         case .board: "rectangle.split.3x1"
         case .notes: "note.text"
+        case .references: "link"
         case .insights: "chart.bar.xaxis"
         case .graph: "point.3.connected.trianglepath.dotted"
         }
@@ -604,5 +661,101 @@ extension AppDataStore {
     /// The column cards with `status` are in; nil only for a status no column has (never by the schema).
     func column(_ status: CardStatus) -> BoardColumn? {
         columns.first { $0.key == status }
+    }
+}
+
+// MARK: - Shared notes
+
+extension AppDataStore {
+    func addSharedNote(title: String) -> SharedNote? {
+        do {
+            let note = try store.addSharedNote(title: title)
+            // Shown at once, so it can be selected before the reload is through.
+            sharedNotes.append(note)
+            reload()
+            return note
+        } catch {
+            errorMessage = error.userMessage
+            return nil
+        }
+    }
+
+    /// - Returns: Whether the note was saved.
+    func updateSharedNote(_ note: SharedNote, title: String, content: String) -> Bool {
+        do {
+            try store.updateSharedNote(id: note.id, title: title, content: content)
+            reload()
+            return true
+        } catch {
+            errorMessage = error.userMessage
+            return false
+        }
+    }
+
+    func deleteSharedNote(_ note: SharedNote) {
+        do {
+            try store.deleteSharedNote(id: note.id)
+            sharedNotes.removeAll { $0.id == note.id }
+        } catch {
+            errorMessage = error.userMessage
+        }
+        reload()
+    }
+}
+
+// MARK: - Removing projects, moving locations
+
+extension AppDataStore {
+    /// Removes the project whatever it contains; the caller has asked before.
+    func removeProject(_ id: Int64, files: ProjectFiles) async throws {
+        let store = store
+        let path = wrapper(id: id)?.localPath
+        try await withPausedScans {
+            _ = try await Task.detached { try store.removeProject(id: id, files: files, force: true) }.value
+            // The scan that follows skips the clone already.
+            ignoredPaths = try store.ignoredPaths()
+        }
+        if openedProjectID == id { closeProject() }
+        if let path { insights[path] = nil }
+    }
+
+    func unignore(_ ignored: IgnoredPath) {
+        // reload() notices the shorter list and rescans.
+        perform { try store.unignorePath(ignored.path) }
+    }
+
+    /// Projects whose folder no longer exists.
+    func missingProjects() -> [RepositoryWrapper] {
+        wrappers.filter(\.isMissing).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// Asks for a folder and moves the location with everything in it there.
+    func chooseDestinationAndMove(_ searchPath: SearchPathModel) {
+        let panel = NSOpenPanel()
+        panel.title = String(localized: "Move \(searchPath.displayName)")
+        panel.message = String(localized: "Choose the folder to move the location into. All repositories in it move along.")
+        panel.prompt = String(localized: "Move Here")
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.directoryURL = URL(fileURLWithPath: searchPath.path).deletingLastPathComponent()
+        guard panel.runModal() == .OK, let folder = panel.url?.path else { return }
+        let store = store
+        Task {
+            do {
+                _ = try await withPausedScans {
+                    let result = try await Task.detached {
+                        try store.moveLocation(id: try store.findLocation(searchPath.path).id, into: folder)
+                    }.value
+                    // The scan that follows looks at the new place.
+                    searchPaths = try store.searchPaths().map { SearchPathModel(path: $0.path) }
+                    updateWatchedFolders()
+                    return result
+                }
+                errorMessage = nil
+            } catch {
+                errorMessage = String(localized: "Moving \(searchPath.displayName) failed: \(error.userMessage)")
+            }
+        }
     }
 }

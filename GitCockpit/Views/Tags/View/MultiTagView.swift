@@ -1,10 +1,12 @@
 import GitCockpitCore
 import SwiftUI
 
-/// Tags of a repository plus a button to change them.
+/// Tags of a repository plus a button to change the ones assigned to it. Tags that come from its
+/// cards are shown, but change only with the `#word` in the card.
 struct MultiTagView: View {
+    let tags: [TagModel]
     @Binding
-    var tags: [TagModel]
+    var assigned: [TagModel]
 
     @State private var showingPopover = false
 
@@ -22,7 +24,7 @@ struct MultiTagView: View {
             }
             .buttonStyle(.borderless)
             .popover(isPresented: $showingPopover, arrowEdge: .bottom) {
-                SelectTagPopupView(selectedTags: $tags)
+                SelectTagPopupView(selectedTags: $assigned)
             }
         }
     }

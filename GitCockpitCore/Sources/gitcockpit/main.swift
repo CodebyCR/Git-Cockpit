@@ -56,6 +56,17 @@ COMMANDS
                                       which one to keep and which can be removed safely
   agents <project> [--json]           The agents column: handoffs, plans, status, reports
   agents show <id>                    One agent entry with its content
+  remove <project> --keep-files|--trash [--force]
+                                      Remove a project; a kept folder is ignored by scans from now on
+  ignored [--remove <path>] [--json]  Clones that scans skip; --remove: stop ignoring one
+  locations [--json]                  The folders that are scanned for repositories
+  locations add <path> | remove <id|path> | move <id|path> <folder> [--name <new>]
+  derived-data [--build-folders] [--json]
+                                      DerivedData folders in the locations and in Xcode's folder, with size
+  derived-data --delete <path>...     Move the given folders to the Trash (--permanently: delete, --force: even if in use)
+  references <project> [--json]       External pages: forum posts, issues elsewhere, documentation
+  notes [--json]                      The notes shared by all projects
+  notes show <id>                     One shared note with its content
   favorite <project> [--off]          Add a project to the favorites (or remove it)
   search <query> [--json]             Search projects, tags, cards and notes (#tag: tags only)
   graph [<project>] [--depth <n>] [--all] [--json]
@@ -190,6 +201,7 @@ do {
         case .repository: return node.title
         case .card: return "#\(node.cardID ?? 0) \(node.title)"
         case .tag: return "#" + node.title
+        case .reference: return node.title + (node.url.map { " <\($0.absoluteString)>" } ?? "")
         }
     }
     let counts = Dictionary(grouping: graph.nodes, by: \.kind).mapValues(\.count)
@@ -207,6 +219,7 @@ do {
                 let how = switch edge.kind {
                 case .mentions: "mentions"
                 case .dependsOn: "depends on"
+                case .references: "refers to"
                 case .linked: edge.linkKind?.title ?? "linked"
                 case .belongsTo, .tagged: ""
                 }
@@ -418,10 +431,118 @@ do {
             print("  #\(card.id) [\(column)] \(card.title)  — \(names[card.repositoryID] ?? "?")")
         }
     }
+    if !results.sharedNotes.isEmpty {
+        print("Shared notes")
+        results.sharedNotes.forEach { print("  #\($0.id) \($0.title)") }
+    }
     if !results.notes.isEmpty {
         print("Notes")
         results.notes.forEach { print("  \($0.name)") }
     }
+}
+
+// MARK: - Removing projects, locations
+
+@MainActor func remove(_ reference: String, files: ProjectFiles, force: Bool) throws {
+    let result = try store.removeProject(id: try store.findRepository(reference).id, files: files, force: force)
+    print("Removed \(result.name)")
+    if let path = result.ignoredPath { print("Ignoring \(tildePath(path)) from now on") }
+    if let path = result.trashPath { print("The clone is in the Trash: \(tildePath(path))") }
+}
+
+@MainActor func ignored(json: Bool) throws {
+    let paths = try store.ignoredPaths()
+    if json { return try printJSON(paths) }
+    guard !paths.isEmpty else { return print("No ignored repositories.") }
+    paths.forEach { print("  \(tildePath($0.path))") }
+}
+
+@MainActor func locations(json: Bool) throws {
+    let locations = try store.locations()
+    if json { return try printJSON(locations) }
+    guard !locations.isEmpty else { return print("No locations.") }
+    for location in locations {
+        print("  #\(location.id)  \(tildePath(location.path))  \(location.projectCount) project(s)\(location.exists ? "" : "  folder missing")")
+    }
+}
+
+@MainActor func changeLocations(_ action: String, _ arguments: [String], name: String?) throws {
+    switch (action, arguments.count) {
+    case ("add", 1):
+        let location = try store.addLocation(at: arguments[0])
+        print("Added location \(tildePath(location.path)) with \(location.projectCount) project(s)")
+    case ("remove", 1):
+        let location = try store.findLocation(arguments[0])
+        try store.removeSearchPath(id: location.id)
+        print("Removed location \(tildePath(location.path)); its files are untouched")
+    case ("move", 2):
+        let result = try store.moveLocation(id: try store.findLocation(arguments[0]).id, into: arguments[1], name: name)
+        print("Moved \(tildePath(result.oldPath)) → \(tildePath(result.newPath)) with \(result.movedProjects) project(s)")
+    default:
+        fail("usage: locations [add <path> | remove <id|path> | move <id|path> <folder> [--name <new>]]", code: 64)
+    }
+}
+
+// MARK: - DerivedData
+
+@MainActor func derivedData(buildFolders: Bool, json: Bool) async throws {
+    let folders = try await store.derivedDataFolders(
+        xcodeFolder: CockpitStore.xcodeDerivedDataFolder, includeBuildFolders: buildFolders
+    )
+    if json { return try printJSON(folders) }
+    guard !folders.isEmpty else { return print("No DerivedData found.") }
+    for folder in folders {
+        var details = [folder.projectName ?? folder.workspacePath.map(tildePath) ?? "unknown project"]
+        if folder.isOrphan == true { details.append("project gone") }
+        if !folder.inUseBy.isEmpty { details.append("in use by " + folder.inUseBy.joined(separator: ", ")) }
+        if let date = folder.lastModified { details.append(relative(date)) }
+        print("\(folder.sizeInBytes.formatted(.byteCount(style: .file)))  \(tildePath(folder.path))")
+        print("    " + details.joined(separator: " · "))
+    }
+    print("\nTotal: \(folders.reduce(0) { $0 + $1.sizeInBytes }.formatted(.byteCount(style: .file)))")
+    print("Move folders to the Trash with: gitcockpit derived-data --delete <path>...")
+}
+
+@MainActor func deleteDerivedData(_ paths: [String], trash: Bool, force: Bool, json: Bool) async throws {
+    guard !paths.isEmpty else { fail("--delete needs the paths of the folders", code: 64) }
+    let results = try await store.deleteDerivedData(paths, trash: trash, force: force)
+    if json {
+        try printJSON(results)
+    } else {
+        for result in results {
+            print(result.error.map { "✗ \(tildePath(result.path)): \($0)" }
+                ?? "✓ \(tildePath(result.path)) \(trash ? "moved to the Trash" : "deleted")")
+        }
+    }
+    if results.contains(where: { !$0.isDeleted }) { exit(1) }
+}
+
+// MARK: - References
+
+@MainActor func references(_ project: String, json: Bool) throws {
+    let references = try store.references(repositoryID: try store.findRepository(project).id)
+    if json { return try printJSON(references) }
+    guard !references.isEmpty else { return print("No references.") }
+    for reference in references {
+        print("  \(reference.isOpen ? "○" : "✓") #\(reference.id) [\(reference.kind.rawValue)] \(reference.title)")
+        print("      \(reference.url.absoluteString)")
+        if !reference.note.isEmpty { print("      \(reference.note)") }
+    }
+}
+
+// MARK: - Shared notes
+
+@MainActor func sharedNotes(json: Bool) throws {
+    let notes = try store.sharedNotes()
+    if json { return try printJSON(notes) }
+    guard !notes.isEmpty else { return print("No shared notes.") }
+    notes.forEach { print("  #\($0.id)  \($0.title)  (\(relative($0.updatedAt)))") }
+}
+
+@MainActor func showSharedNote(_ reference: String) throws {
+    guard let id = Int64(reference) else { fail("'\(reference)' is not a note id", code: 64) }
+    let note = try store.sharedNote(id: id)
+    print("# \(note.title)\n\n\(note.content)")
 }
 
 // MARK: - Stats
@@ -524,6 +645,47 @@ do {
         } else {
             guard let project = arguments.first else { fail("agents needs a project", code: 64) }
             try agents(project, json: json)
+        }
+    case "remove":
+        let (keep, trash, force) = (takeFlag("--keep-files"), takeFlag("--trash"), takeFlag("--force"))
+        guard keep != trash, arguments.count == 1 else { fail("remove needs a project and --keep-files or --trash", code: 64) }
+        try remove(arguments[0], files: trash ? .trash : .keep, force: force)
+    case "ignored":
+        if let path = takeOption("--remove") {
+            try store.unignorePath(path)
+            print("No longer ignoring \(path)")
+        } else {
+            try ignored(json: takeFlag("--json"))
+        }
+    case "locations":
+        let json = takeFlag("--json")
+        let name = takeOption("--name")
+        if let action = arguments.first {
+            try changeLocations(action, Array(arguments.dropFirst()), name: name)
+        } else {
+            try locations(json: json)
+        }
+    case "derived-data":
+        let json = takeFlag("--json")
+        let buildFolders = takeFlag("--build-folders")
+        let permanently = takeFlag("--permanently")
+        let force = takeFlag("--force")
+        if takeFlag("--delete") {
+            try await deleteDerivedData(arguments, trash: !permanently, force: force, json: json)
+        } else {
+            try await derivedData(buildFolders: buildFolders, json: json)
+        }
+    case "references", "refs":
+        let json = takeFlag("--json")
+        guard let project = arguments.first else { fail("references needs a project", code: 64) }
+        try references(project, json: json)
+    case "notes":
+        let json = takeFlag("--json")
+        if arguments.first == "show" {
+            guard arguments.count == 2 else { fail("notes show needs a note id", code: 64) }
+            try showSharedNote(arguments[1])
+        } else {
+            try sharedNotes(json: json)
         }
     case "favorite", "fav":
         let off = takeFlag("--off")

@@ -15,8 +15,8 @@ public final class MCPServer: Sendable {
     public static let serverName = "gitcockpit"
     public static let serverVersion = "0.3.0"
 
-    private let store: CockpitStore
-    private let issues: IssueSyncService
+    let store: CockpitStore
+    let issues: IssueSyncService
     private let encoder = CockpitJSON.makeEncoder()
 
     public init(store: CockpitStore, issues: IssueSyncService) {
@@ -88,6 +88,20 @@ public final class MCPServer: Sendable {
     issues and cards are connected to before you work on them. link_cards records a connection the text \
     does not show (relates, blocks, part_of); unlink_cards removes it.
 
+    Tags: '#word' in a card's title or body tags the card, and its project shows the tag too. tag_project \
+    and untag_project change a project's own tags; list_tags shows which exist, so reuse one before \
+    inventing another.
+
+    A project with 'missing: true' has lost its folder; offer to remove it with remove_project. Locations are the \
+    folders that are scanned for repositories (list_locations, add_location, remove_location, move_location).
+
+    Shared notes apply to every project (test devices, shared services, CI limits, conventions). get_project \
+    lists their titles; read the ones that matter with read_shared_note, and record facts of that kind with \
+    write_shared_note instead of repeating them per project. Never store credentials.
+
+    References are the external pages of a project: forum posts, issues of other repositories, reference \
+    projects, documentation. Add one with add_reference when the work waits for it or builds on it.
+
     The prompts start_work, handoff and clean_up_duplicates describe these workflows step by step.
     """
 
@@ -127,7 +141,7 @@ public final class MCPServer: Sendable {
         }
     }
 
-    private static var projectProperty: [String: Any] { [
+    static var projectProperty: [String: Any] { [
         "type": "string",
         "description": "Project id, GitHub 'owner/repo', local path or project name."
     ] }
@@ -172,7 +186,10 @@ public final class MCPServer: Sendable {
                 cards: try store.cards(repositoryID: project.id),
                 agentEntries: try store.agentEntries(repositoryID: project.id, limit: 20),
                 latestHandoff: try store.latestHandoff(repositoryID: project.id),
-                favorite: try isFavorite(project.id)
+                favorite: try isFavorite(project.id),
+                tags: try projectTags(project.id),
+                references: try store.references(repositoryID: project.id).filter(\.isOpen),
+                sharedNotes: try store.sharedNotes()
             ))
 
         case "add_card":
@@ -236,6 +253,7 @@ public final class MCPServer: Sendable {
                 projects: results.projects.map { ProjectSummary($0, counts: counts[$0.id] ?? [:]) },
                 cards: results.cards,
                 notes: results.notes.map { NoteMatch(projectID: $0.id, project: $0.name, notes: $0.notes) },
+                sharedNotes: results.sharedNotes.map(SharedNoteSummary.init),
                 tags: results.tags.map(\.name)
             ))
 
@@ -329,6 +347,22 @@ public final class MCPServer: Sendable {
         case "get_graph", "link_cards", "unlink_cards":
             return try runGraphTool(name, arguments)
 
+        case "list_tags", "create_tag", "tag_project", "untag_project":
+            return try runTagTool(name, arguments)
+
+        case "list_shared_notes", "read_shared_note", "write_shared_note", "delete_shared_note":
+            return try runSharedNoteTool(name, arguments)
+
+        case "list_references", "add_reference", "update_reference", "delete_reference", "sync_reference_issues":
+            return try await runReferenceTool(name, arguments)
+
+        case "find_derived_data", "delete_derived_data":
+            return try await runDerivedDataTool(name, arguments)
+
+        case "remove_project", "list_ignored_paths", "unignore_path",
+             "list_locations", "add_location", "remove_location", "move_location":
+            return try runProjectTool(name, arguments)
+
         case "set_favorite":
             let project = try store.findRepository(try arguments.requiredString("project"))
             let favorite = arguments.bool("favorite") ?? true
@@ -374,7 +408,7 @@ public final class MCPServer: Sendable {
             oldPath: result.oldPath,
             newPath: result.newPath,
             addedLocation: result.addedSearchPath,
-            project: ProjectSummary(result.repository, counts: counts[result.repository.id] ?? [:])
+            project: result.repository.map { ProjectSummary($0, counts: counts[$0.id] ?? [:]) }
         ))
     }
 
@@ -418,7 +452,7 @@ public final class MCPServer: Sendable {
 
     // MARK: - Helpers
 
-    private func encode<T: Encodable>(_ value: T) throws -> String {
+    func encode<T: Encodable>(_ value: T) throws -> String {
         String(decoding: try encoder.encode(value), as: UTF8.self)
     }
 
@@ -535,6 +569,8 @@ struct ProjectSummary: Encodable {
     let githubFullName: String?
     let cardCounts: [String: Int]
     let favorite: Bool?
+    /// True if the folder at `localPath` no longer exists; left out otherwise.
+    let missing: Bool?
 
     init(_ project: RepositoryWrapper, counts: [CardStatus: Int], favorite: Bool? = nil) {
         id = project.id
@@ -543,6 +579,7 @@ struct ProjectSummary: Encodable {
         githubFullName = project.githubFullName
         cardCounts = Dictionary(uniqueKeysWithValues: counts.map { ($0.key.rawValue, $0.value) })
         self.favorite = favorite
+        missing = project.isMissing ? true : nil
     }
 }
 
@@ -555,6 +592,7 @@ struct ColumnCards: Encodable {
 
 struct ProjectBoard: Encodable {
     let project: ProjectSummary
+    let tags: [ProjectTag]
     let notes: String
     /// Left to right.
     let columns: [ColumnCards]
@@ -562,17 +600,25 @@ struct ProjectBoard: Encodable {
     let agents: [AgentEntrySummary]
     /// Full text of the newest handoff: where the last session left off.
     let latestHandoff: AgentEntry?
+    /// Open external references (list_references has the settled ones, too).
+    let references: [ProjectReference]
+    /// Titles of the notes that apply to every project (use read_shared_note).
+    let sharedNotes: [SharedNoteSummary]
 
     init(
         _ project: RepositoryWrapper, columns: [BoardColumn], cards: [Card], agentEntries: [AgentEntry],
-        latestHandoff: AgentEntry?, favorite: Bool
+        latestHandoff: AgentEntry?, favorite: Bool, tags: [ProjectTag], references: [ProjectReference],
+        sharedNotes: [SharedNote]
     ) {
         let grouped = Dictionary(grouping: cards, by: \.status)
         self.project = ProjectSummary(project, counts: grouped.mapValues(\.count), favorite: favorite)
+        self.tags = tags
         notes = project.notes
         self.columns = columns.map { ColumnCards(key: $0.key, title: $0.title, cards: grouped[$0.key] ?? []) }
         agents = agentEntries.map(AgentEntrySummary.init)
         self.latestHandoff = latestHandoff
+        self.references = references
+        self.sharedNotes = sharedNotes.map(SharedNoteSummary.init)
     }
 }
 
@@ -605,6 +651,7 @@ struct SearchOutput: Encodable {
     let projects: [ProjectSummary]
     let cards: [Card]
     let notes: [NoteMatch]
+    let sharedNotes: [SharedNoteSummary]
     /// Matching tag names; projects carrying them are included in `projects`.
     let tags: [String]
 }
@@ -624,7 +671,8 @@ struct MoveOutput: Encodable {
     let oldPath: String
     let newPath: String
     let addedLocation: String?
-    let project: ProjectSummary
+    /// Nil for an ignored clone.
+    let project: ProjectSummary?
 }
 
 
@@ -648,7 +696,7 @@ extension MCPServer {
             title: "Get project board",
             description: """
                 Returns a project's notes, all kanban cards grouped by column, the agents column (entries without \
-                content) and the full latest handoff. Call this first when you start working on a project.
+                content), the full latest handoff, the open references and the titles of the notes shared by all projects. Call this first when you start working on a project.
                 """,
             properties: ["project": projectProperty],
             required: ["project"],
@@ -657,7 +705,11 @@ extension MCPServer {
         Tool(
             name: "add_card",
             title: "Add card",
-            description: "Adds a card to a project's kanban board.",
+            description: """
+                Adds a card to a project's kanban board. A '#word' in the title or body tags the card (and with it \
+                the project) and creates the tag if it is new; write spaces as hyphens (#game-boy). Not read as \
+                tags: numbers (#12), code, URLs and color values.
+                """,
             properties: [
                 "project": projectProperty,
                 "title": ["type": "string"],
@@ -669,7 +721,7 @@ extension MCPServer {
         Tool(
             name: "update_card",
             title: "Update card",
-            description: "Changes a card's title, body and/or column. Moving a card that is linked to a GitHub issue into or out of 'done' closes or reopens the issue.",
+            description: "Changes a card's title, body and/or column. Moving a card that is linked to a GitHub issue into or out of 'done' closes or reopens the issue. '#word' in the text sets the card's tags, as in add_card.",
             properties: [
                 "card_id": ["type": "integer"],
                 "title": ["type": "string"],
@@ -729,8 +781,8 @@ extension MCPServer {
             name: "search",
             title: "Search",
             description: """
-                Searches project names, paths, GitHub names, tags, card titles and bodies, and project notes. \
-                Start the query with '#' to search tags only (e.g. '#swift').
+                Searches project names, paths, GitHub names, tags, card titles and bodies, project notes and shared notes. \
+                Start the query with '#' to search tags only (e.g. '#swift'): the projects and cards that carry them.
                 """,
             properties: ["query": ["type": "string"]],
             required: ["query"],
@@ -955,10 +1007,10 @@ extension MCPServer {
             name: "get_graph",
             title: "Get project graph",
             description: """
-                The open work as a graph. Nodes: projects, open cards (every column but done) and tags. Edges: \
-                belongs_to (card → project), tagged (project → tag), mentions (card or project notes → card or \
+                The open work as a graph. Nodes: projects, open cards (every column but done), tags and open external references. Edges: \
+                belongs_to (card → project), tagged (project or card → tag), mentions (card or project notes → card or \
                 project they name; evidence is the matched text), depends_on (project → project its Swift \
-                package depends on; evidence is the file), linked (explicit card link; link_kind, link_id). \
+                package depends on; evidence is the file), linked (explicit card link; link_kind, link_id), references (project or card → page). \
                 With 'project' only its neighborhood within 'depth' steps. Projects that only share tags and have \
                 no open cards are left out unless include_idle is true.
                 """,
@@ -1006,6 +1058,47 @@ extension MCPServer {
             destructive: true
         ),
         Tool(
+            name: "list_tags",
+            title: "List tags",
+            description: """
+                Lists all tags with color, whether Git Cockpit assigns them itself (automatic), and the number of \
+                projects and cards that carry them.
+                """,
+            properties: [:],
+            required: [],
+            readOnly: true
+        ),
+        Tool(
+            name: "create_tag",
+            title: "Create tag",
+            description: "Creates a tag. Fails if there is one with this name (case doesn't matter).",
+            properties: [
+                "name": ["type": "string"],
+                "color": ["type": "string", "description": "#RRGGBB. Defaults to a color no other tag uses."]
+            ],
+            required: ["name"]
+        ),
+        Tool(
+            name: "tag_project",
+            title: "Tag project",
+            description: """
+                Assigns tags to a project and keeps its other tags. Tags that don't exist yet are created. To tag a \
+                card, write '#word' into its title or body. Returns the project's tags.
+                """,
+            properties: ["project": projectProperty, "tags": tagNamesProperty],
+            required: ["project", "tags"]
+        ),
+        Tool(
+            name: "untag_project",
+            title: "Remove tags from project",
+            description: """
+                Takes tags off a project and keeps the others; the tags themselves stay. A tag that comes from one of \
+                its cards (from_cards) disappears only with the '#word' in the card. Returns the project's tags.
+                """,
+            properties: ["project": projectProperty, "tags": tagNamesProperty],
+            required: ["project", "tags"]
+        ),
+        Tool(
             name: "set_favorite",
             title: "Set favorite",
             description: "Adds a project to the favorites (built-in tag) or removes it.",
@@ -1015,7 +1108,7 @@ extension MCPServer {
             ],
             required: ["project"]
         )
-    ] }
+    ] + sharedNoteTools + referenceTools + derivedDataTools + projectTools }
 
     private static var columnProperty: [String: Any] { [
         "type": "string",
@@ -1025,6 +1118,11 @@ extension MCPServer {
         "type": "string",
         "enum": ColumnColor.allCases.map(\.rawValue),
         "description": "Column tint."
+    ] }
+
+    private static var tagNamesProperty: [String: Any] { [
+        "type": "array", "items": ["type": "string"],
+        "description": "Tag names, e.g. ['Swift', 'Game Boy']."
     ] }
 
     private static var agentKindProperty: [String: Any] { [
@@ -1112,6 +1210,77 @@ extension MCPServer {
             let title = try store.column(key).title
             try store.deleteColumn(key)
             return "Deleted column '\(title)'."
+
+        default:
+            throw CockpitError.invalidInput("Unknown tool \(name)")
+        }
+    }
+}
+
+// MARK: - Tag tools
+
+/// A tag as a project shows it.
+struct ProjectTag: Encodable {
+    let name: String
+    /// Assigned to the project itself.
+    let assigned: Bool
+    /// Named by at least one of its cards.
+    let fromCards: Bool
+}
+
+private struct TagSummary: Encodable {
+    let id: Int64
+    let name: String
+    let color: String
+    let automatic: Bool
+    let projects: Int
+    let cards: Int
+}
+
+extension MCPServer {
+    fileprivate func projectTags(_ projectID: Int64) throws -> [ProjectTag] {
+        let assigned = Set(try store.assignedTagIDs()[projectID] ?? [])
+        let fromCards = Set(try store.cardTagIDs(repositoryID: projectID).values.joined())
+        return try store.tags().filter { assigned.contains($0.id) || fromCards.contains($0.id) }.map {
+            ProjectTag(name: $0.name, assigned: assigned.contains($0.id), fromCards: fromCards.contains($0.id))
+        }
+    }
+
+    /// list_tags, create_tag, tag_project and untag_project.
+    fileprivate func runTagTool(_ name: String, _ arguments: Arguments) throws -> String {
+        switch name {
+        case "list_tags":
+            let projects = try store.repositoryTagIDs().values
+            let cards = try store.cardTagIDs().values
+            return try encode(try store.tags().map { tag in
+                TagSummary(
+                    id: tag.id, name: tag.name,
+                    color: TagColor(red: tag.red, green: tag.green, blue: tag.blue).hex,
+                    automatic: tag.isAutomatic,
+                    projects: projects.count { $0.contains(tag.id) },
+                    cards: cards.count { $0.contains(tag.id) }
+                )
+            })
+
+        case "create_tag":
+            let name = try arguments.requiredString("name")
+            if let existing = try store.tag(named: name) { throw CockpitError.duplicate("tag '\(existing.name)'") }
+            guard let hex = arguments.string("color") else { return try encode(try store.createTag(name: name)) }
+            guard let color = TagColor(hex: hex) else {
+                throw CockpitError.invalidInput("Invalid color '\(hex)'. Use #RRGGBB.")
+            }
+            return try encode(try store.createTag(name: name, red: color.red, green: color.green, blue: color.blue))
+
+        case "tag_project", "untag_project":
+            let project = try store.findRepository(try arguments.requiredString("project"))
+            let names = arguments.stringArray("tags")
+            guard !names.isEmpty else { throw CockpitError.invalidInput("Missing argument 'tags'.") }
+            if name == "tag_project" {
+                try store.addTags(names, toRepository: project.id)
+            } else {
+                try store.removeTags(names, fromRepository: project.id)
+            }
+            return try encode(try projectTags(project.id))
 
         default:
             throw CockpitError.invalidInput("Unknown tool \(name)")

@@ -85,7 +85,9 @@ final class GraphModel {
     func node(_ id: String) -> ProjectGraph.Node? { nodesByID[id] }
 
     var visibleNodes: [ProjectGraph.Node] {
-        showsTags ? graph.nodes : graph.nodes.filter { $0.kind != .tag }
+        graph.nodes.filter {
+            (showsTags || $0.kind != .tag) && ($0.kind != .reference || !hiddenEdges.contains(.references))
+        }
     }
 
     var visibleEdges: [ProjectGraph.Edge] {

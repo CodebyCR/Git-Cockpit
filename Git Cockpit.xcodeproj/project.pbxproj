@@ -23,6 +23,7 @@
 		43544928500B0D97CE37C454 /* ProjectBoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 028A9BF39AA749BA8419F814 /* ProjectBoardView.swift */; };
 		2A03562862A038625D47996B /* BoardColumnView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABCDC90349CEF66EBF54BAF /* BoardColumnView.swift */; };
 		B1E7C1D2B3F4A5B6C7D8E9F1 /* AgentColumnView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9E7C1D2B3F4A5B6C7D8E9F0 /* AgentColumnView.swift */; };
+		14DD3A75B16A1EF8C332CCCA /* ProjectReferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 631B87AC14DD3A75B16A1EF8 /* ProjectReferencesView.swift */; };
 		631FA997CF8AC5A21F85DD07 /* CardEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73E1645E71C4C68A05E158A2 /* CardEditorView.swift */; };
 		855F9382D944D9ADF7DCADF6 /* GitCockpitCore in Frameworks */ = {isa = PBXBuildFile; productRef = D72D84A88697B34325034F08 /* GitCockpitCore */; };
 		8E181F392B645B71000229C5 /* GlobalGitConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E181F382B645B71000229C5 /* GlobalGitConfig.swift */; };
@@ -77,6 +78,9 @@
 		A1957FA323304FFA9E89FEAA /* GlobalSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62745AD8A98D41BDADC4DA7B /* GlobalSearchView.swift */; };
 		5A1E0C0D2F00A10000B10C01 /* MaintenanceSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E0C0D2F00A10000B10C02 /* MaintenanceSheets.swift */; };
 		5A1E0C0D2F00A10000B10C03 /* LanguageSortSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E0C0D2F00A10000B10C04 /* LanguageSortSheet.swift */; };
+		F98186634F1AD00ADDFE0861 /* RemoveProjectSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BD4245BF98186634F1AD00A /* RemoveProjectSheet.swift */; };
+		FBFE59BE0B75D5299C0C5D4D /* DerivedDataSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C5D82D8FBFE59BE0B75D529 /* DerivedDataSheet.swift */; };
+		FA14CFDBB07AEEFD04AFCB19 /* SharedNotesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB07DE51FA14CFDBB07AEEFD /* SharedNotesView.swift */; };
 		B1953F67E556F88BA0FCE9CF /* AppDataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BDA80B9102D075569EC9553 /* AppDataStore.swift */; };
 		B1C2D3E4F5061728394A5B6C /* ProjectInsightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5C /* ProjectInsightsView.swift */; };
 		B7C8D9E0F1A2031425364759 /* TagEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B8C9D0E1F2031425364758 /* TagEditorView.swift */; };
@@ -115,6 +119,7 @@
 		18E182A6C15B73CDC35F950B /* GraphInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GraphInspector.swift; sourceTree = "<group>"; };
 		37BFE6FE7515FCD2BEB3BC13 /* CardLinksSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardLinksSection.swift; sourceTree = "<group>"; };
 		A9E7C1D2B3F4A5B6C7D8E9F0 /* AgentColumnView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentColumnView.swift; sourceTree = "<group>"; };
+		631B87AC14DD3A75B16A1EF8 /* ProjectReferencesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectReferencesView.swift; sourceTree = "<group>"; };
 		028A9BF39AA749BA8419F814 /* ProjectBoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectBoardView.swift; sourceTree = "<group>"; };
 		AABCDC90349CEF66EBF54BAF /* BoardColumnView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardColumnView.swift; sourceTree = "<group>"; };
 		4B9E2DD6E981A78000D91C73 /* GitHubAccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubAccountView.swift; sourceTree = "<group>"; };
@@ -122,6 +127,9 @@
 		62745AD8A98D41BDADC4DA7B /* GlobalSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalSearchView.swift; sourceTree = "<group>"; };
 		5A1E0C0D2F00A10000B10C02 /* MaintenanceSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaintenanceSheets.swift; sourceTree = "<group>"; };
 		5A1E0C0D2F00A10000B10C04 /* LanguageSortSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageSortSheet.swift; sourceTree = "<group>"; };
+		4BD4245BF98186634F1AD00A /* RemoveProjectSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoveProjectSheet.swift; sourceTree = "<group>"; };
+		3C5D82D8FBFE59BE0B75D529 /* DerivedDataSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DerivedDataSheet.swift; sourceTree = "<group>"; };
+		DB07DE51FA14CFDBB07AEEFD /* SharedNotesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedNotesView.swift; sourceTree = "<group>"; };
 		71B6A098D93F469CB4DE7DA7 /* RepositoryGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepositoryGroup.swift; sourceTree = "<group>"; };
 		73E1645E71C4C68A05E158A2 /* CardEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardEditorView.swift; sourceTree = "<group>"; };
 		8E181F382B645B71000229C5 /* GlobalGitConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalGitConfig.swift; sourceTree = "<group>"; };
@@ -237,6 +245,7 @@
 				37BFE6FE7515FCD2BEB3BC13 /* CardLinksSection.swift */,
 				AABCDC90349CEF66EBF54BAF /* BoardColumnView.swift */,
 				A9E7C1D2B3F4A5B6C7D8E9F0 /* AgentColumnView.swift */,
+				631B87AC14DD3A75B16A1EF8 /* ProjectReferencesView.swift */,
 				A1B2C3D4E5F60718293A4B5C /* ProjectInsightsView.swift */,
 				C1D2E3F405162738495A6B7C /* InsightComponents.swift */,
 				73E1645E71C4C68A05E158A2 /* CardEditorView.swift */,
@@ -463,6 +472,9 @@
 				62745AD8A98D41BDADC4DA7B /* GlobalSearchView.swift */,
 				5A1E0C0D2F00A10000B10C02 /* MaintenanceSheets.swift */,
 				5A1E0C0D2F00A10000B10C04 /* LanguageSortSheet.swift */,
+				4BD4245BF98186634F1AD00A /* RemoveProjectSheet.swift */,
+				3C5D82D8FBFE59BE0B75D529 /* DerivedDataSheet.swift */,
+				DB07DE51FA14CFDBB07AEEFD /* SharedNotesView.swift */,
 				E1F2A3B4C5D6E7F801234567 /* CockpitTheme.swift */,
 				8E2B15052BE6AF46004FC9E6 /* SidebarRegister.swift */,
 			);
@@ -678,6 +690,7 @@
 				BE075D5B0A4E498726968FFC /* CardLinksSection.swift in Sources */,
 				2A03562862A038625D47996B /* BoardColumnView.swift in Sources */,
 				B1E7C1D2B3F4A5B6C7D8E9F1 /* AgentColumnView.swift in Sources */,
+				14DD3A75B16A1EF8C332CCCA /* ProjectReferencesView.swift in Sources */,
 				B1C2D3E4F5061728394A5B6C /* ProjectInsightsView.swift in Sources */,
 				D1E2F30415263748596A7B8C /* InsightComponents.swift in Sources */,
 				631FA997CF8AC5A21F85DD07 /* CardEditorView.swift in Sources */,
@@ -718,6 +731,9 @@
 				A1957FA323304FFA9E89FEAA /* GlobalSearchView.swift in Sources */,
 				5A1E0C0D2F00A10000B10C01 /* MaintenanceSheets.swift in Sources */,
 				5A1E0C0D2F00A10000B10C03 /* LanguageSortSheet.swift in Sources */,
+				F98186634F1AD00ADDFE0861 /* RemoveProjectSheet.swift in Sources */,
+				FBFE59BE0B75D5299C0C5D4D /* DerivedDataSheet.swift in Sources */,
+				FA14CFDBB07AEEFD04AFCB19 /* SharedNotesView.swift in Sources */,
 				F1A2B3C4D5E6F70812345678 /* CockpitTheme.swift in Sources */,
 				8E2B14FE2BE6AD55004FC9E6 /* MultiTagView.swift in Sources */,
 				8E2B15002BE6AD77004FC9E6 /* SelectTagPopupView.swift in Sources */,

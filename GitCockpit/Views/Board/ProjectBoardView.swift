@@ -18,6 +18,7 @@ struct ProjectDetailView: View {
     private var dataStore
 
     @State private var cards: [Card] = []
+    @State private var cardTags: [Int64: [TagModel]] = [:]
     @State private var agentEntries: [AgentEntry] = []
     @State private var editingCard: CardEditRequest?
     @State private var viewingEntry: AgentEntry?
@@ -35,6 +36,8 @@ struct ProjectDetailView: View {
     /// Card the arrow keys move from; highlighted on the board.
     @State private var selectedCardID: Int64?
     @FocusState private var isBoardFocused: Bool
+    /// The folder of the clone is gone.
+    @State private var isMissing = false
     /// The "Add card…" field being typed in; arrow keys belong to it then.
     @FocusState private var addField: CardStatus?
 
@@ -50,12 +53,15 @@ struct ProjectDetailView: View {
                     if let errorMessage {
                         errorBanner(errorMessage)
                     }
+                    if isMissing { missingBanner }
 
                     switch dataStore.projectTab {
                     case .board:
                         board
                     case .notes:
                         ProjectNotesView(wrapper: wrapper)
+                    case .references:
+                        ProjectReferencesView(repositoryID: repositoryID).id(repositoryID)
                     case .graph:
                         GraphView(scope: .project(repositoryID))
                             .id(repositoryID)
@@ -84,6 +90,7 @@ struct ProjectDetailView: View {
         .onAppear(perform: loadCards)
         .onChange(of: repositoryID) { loadCards() }
         .onChange(of: dataStore.revision) { loadCards() }
+        .task(id: "\(repositoryID) \(dataStore.revision)") { isMissing = wrapper?.isMissing ?? false }
         .task(id: repositoryID) { await syncIssues(silently: true) }
         .sheet(item: $editingCard, onDismiss: { isBoardFocused = true }, content: editor)
         .modifier(columnPrompts)
@@ -116,6 +123,7 @@ struct ProjectDetailView: View {
                         BoardColumnView(
                             column: column,
                             cards: cards.filter { $0.status == status },
+                            cardTags: cardTags,
                             width: columnWidth,
                             selectedCardID: selectedCardID,
                             addField: $addField,
@@ -162,7 +170,7 @@ struct ProjectDetailView: View {
     }
 
     private func availableTabs(for wrapper: RepositoryWrapper) -> [ProjectTab] {
-        wrapper.localPath == nil ? [.board, .notes, .graph] : ProjectTab.allCases
+        wrapper.localPath == nil ? [.board, .notes, .references, .graph] : ProjectTab.allCases
     }
 
     @ToolbarContentBuilder
@@ -221,6 +229,16 @@ struct ProjectDetailView: View {
         }
     }
 
+    private var missingBanner: some View {
+        HStack {
+            Label("The folder of this project no longer exists.", systemImage: "questionmark.folder")
+            Spacer()
+            Button("Remove Project…") { dataStore.projectRemoval = RemoveProjectRequest(id: repositoryID) }
+        }
+        .padding(8)
+        .background(.orange.opacity(0.18))
+    }
+
     private func errorBanner(_ message: String) -> some View {
         HStack {
             Image(systemName: "exclamationmark.triangle.fill")
@@ -244,6 +262,7 @@ struct ProjectDetailView: View {
     /// Cards and the agents column; MCP writes arrive through `dataStore.revision`.
     private func loadCards() {
         cards = (try? dataStore.store.cards(repositoryID: repositoryID)) ?? []
+        cardTags = dataStore.cardTags(repositoryID: repositoryID)
         agentEntries = (try? dataStore.store.agentEntries(repositoryID: repositoryID)) ?? []
     }
 

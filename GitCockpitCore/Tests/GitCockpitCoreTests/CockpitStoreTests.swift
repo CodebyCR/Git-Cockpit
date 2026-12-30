@@ -109,6 +109,18 @@ struct CockpitStoreTests {
         #expect(!ids.contains(gone.id))
     }
 
+    @Test func pruningIgnoresAutomaticTags() throws {
+        let gone = try store.upsertRepository(name: "gone", localPath: "/gone", githubFullName: nil)
+        let favorite = try store.upsertRepository(name: "favorite", localPath: "/favorite", githubFullName: nil)
+        let tagged = try store.upsertRepository(name: "tagged", localPath: "/tagged", githubFullName: nil)
+        try store.setAutoTags([.latest: [gone.id, favorite.id, tagged.id]])
+        try store.setFavorite(true, forRepository: favorite.id)
+        try store.addTags(["Mine"], toRepository: tagged.id)
+
+        #expect(try store.pruneUnusedLocalRepositories(keeping: []) == 1)
+        #expect(Set(try store.repositories().map(\.id)) == [favorite.id, tagged.id])
+    }
+
     @Test func deletingProjectCascades() throws {
         let project = try store.upsertRepository(name: "p", localPath: "/p", githubFullName: nil)
         let card = try store.addCard(repositoryID: project.id, title: "A")

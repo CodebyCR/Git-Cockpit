@@ -55,6 +55,9 @@ struct GraphInspector: View {
                     .buttonStyle(.borderless)
                     .help("Clear the selection (Esc)")
             }
+            if let url = node.url {
+                Text(url.absoluteString).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            }
             if let fullName = node.githubFullName {
                 Text(fullName).font(CockpitTheme.Fonts.captionMono).foregroundStyle(.secondary)
             }
@@ -76,7 +79,9 @@ struct GraphInspector: View {
 
     private var actions: some View {
         HStack {
-            Button(node.kind == .tag ? "Show Projects" : "Open Board", action: onOpen)
+            Button(
+                node.kind == .tag ? "Show Projects" : node.kind == .reference ? "Open Page" : "Open Board", action: onOpen
+            )
             if let id = node.cardID {
                 Button("Edit Card…") { onEdit(id) }
             }

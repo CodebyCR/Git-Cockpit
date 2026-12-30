@@ -116,26 +116,18 @@ nonisolated extension ColorComponents {
     }
 }
 
-/// Distinct, saturated colors for new tags (Apple system hues).
+/// The colors offered for new tags (`TagColor.palette`).
 nonisolated enum TagPalette {
-    static let colors: [ColorComponents] = [
-        ColorComponents(red: 1.00, green: 0.23, blue: 0.19),  // red
-        ColorComponents(red: 1.00, green: 0.58, blue: 0.00),  // orange
-        ColorComponents(red: 1.00, green: 0.80, blue: 0.00),  // yellow
-        ColorComponents(red: 0.20, green: 0.78, blue: 0.35),  // green
-        ColorComponents(red: 0.00, green: 0.78, blue: 0.75),  // mint
-        ColorComponents(red: 0.19, green: 0.69, blue: 0.78),  // teal
-        ColorComponents(red: 0.00, green: 0.48, blue: 1.00),  // blue
-        ColorComponents(red: 0.35, green: 0.34, blue: 0.84),  // indigo
-        ColorComponents(red: 0.69, green: 0.32, blue: 0.87),  // purple
-        ColorComponents(red: 1.00, green: 0.18, blue: 0.33),  // pink
-        ColorComponents(red: 0.64, green: 0.52, blue: 0.37),  // brown
-        ColorComponents(red: 0.56, green: 0.56, blue: 0.58),  // gray
-    ]
+    static let colors: [ColorComponents] = TagColor.palette.map(ColorComponents.init)
 
     /// The first palette color no tag uses yet (or a random one once all are taken).
     static func next(avoiding tags: [TagModel]) -> ColorComponents {
-        let used = Set(tags.map(\.color))
-        return colors.first { !used.contains($0) } ?? colors.randomElement()!
+        ColorComponents(TagColor.next(avoiding: tags))
+    }
+}
+
+nonisolated extension ColorComponents {
+    init(_ color: TagColor) {
+        self.init(red: color.red, green: color.green, blue: color.blue)
     }
 }

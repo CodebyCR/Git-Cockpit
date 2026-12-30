@@ -72,7 +72,8 @@ struct GlobalSearchView: View {
         let results = dataStore.search(trimmedQuery)
         let remote = isTagQuery ? [] : remoteMatches
         let tags = matchingTags
-        let total = tags.count + groups.count + results.cards.count + results.notes.count + remote.count
+        let total = tags.count + groups.count + results.cards.count + results.notes.count
+            + results.sharedNotes.count + remote.count
 
         VStack(spacing: 0) {
             PageHeader(
@@ -112,6 +113,20 @@ struct GlobalSearchView: View {
                                             project: dataStore.wrapper(id: card.repositoryID)?.name,
                                             column: dataStore.column(card.status),
                                             query: trimmedQuery
+                                        )
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        if !results.sharedNotes.isEmpty {
+                            Section("Shared Notes") {
+                                ForEach(results.sharedNotes) { note in
+                                    Button { dataStore.pendingSidebarSelection = .sharedNotes } label: {
+                                        ResultRow(
+                                            systemImage: "note.text",
+                                            title: highlighted(note.title, query: trimmedQuery),
+                                            detail: highlighted(snippet(of: note.content, around: trimmedQuery), query: trimmedQuery)
                                         )
                                     }
                                     .buttonStyle(.plain)

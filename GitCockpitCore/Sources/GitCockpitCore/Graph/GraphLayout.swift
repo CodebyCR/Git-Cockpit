@@ -95,7 +95,7 @@ public struct GraphLayout: Sendable, Equatable {
     private static func length(of kind: ProjectGraph.EdgeKind) -> Float {
         switch kind {
         case .belongsTo: 0.9
-        case .linked, .mentions: 1.8
+        case .linked, .mentions, .references: 1.8
         case .dependsOn: 2.0
         case .tagged: 2.4
         }

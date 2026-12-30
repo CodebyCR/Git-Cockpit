@@ -12,7 +12,7 @@ import Foundation
 
 public struct ProjectGraph: Codable, Hashable, Sendable {
     public enum NodeKind: String, Codable, Sendable, CaseIterable {
-        case repository, card, tag
+        case repository, card, tag, reference
     }
 
     public struct Color: Codable, Hashable, Sendable {
@@ -22,10 +22,10 @@ public struct ProjectGraph: Codable, Hashable, Sendable {
     }
 
     public struct Node: Codable, Hashable, Sendable, Identifiable {
-        /// `repository:<id>`, `card:<id>` or `tag:<id>`.
+        /// `repository:<id>`, `card:<id>`, `tag:<id>` or `reference:<id>`.
         public var id: String
         public var kind: NodeKind
-        /// Project name, card title or tag name.
+        /// Project name, card title, tag name or title of the reference.
         public var title: String
         /// The project itself, or the project a card belongs to.
         public var repositoryID: Int64?
@@ -41,12 +41,14 @@ public struct ProjectGraph: Codable, Hashable, Sendable {
         public var color: Color?
         /// Tags: assigned by Git Cockpit from the commit activity (Latest, Stale, …).
         public var automatic: Bool?
+        /// References: the page.
+        public var url: URL?
     }
 
     public enum EdgeKind: String, Codable, Sendable, CaseIterable {
         /// card → its project
         case belongsTo = "belongs_to"
-        /// project → tag
+        /// project or card → tag. A project also has the tags of its cards.
         case tagged
         /// card or project (notes) → the card or project its text names
         case mentions
@@ -54,6 +56,8 @@ public struct ProjectGraph: Codable, Hashable, Sendable {
         case dependsOn = "depends_on"
         /// card → card or project, an explicit `CardLink`
         case linked
+        /// project or card → an external page (`ProjectReference`)
+        case references
     }
 
     public struct Edge: Codable, Hashable, Sendable, Identifiable {
@@ -83,6 +87,8 @@ public struct ProjectGraph: Codable, Hashable, Sendable {
     public static func repositoryNodeID(_ id: Int64) -> String { "repository:\(id)" }
     public static func cardNodeID(_ id: Int64) -> String { "card:\(id)" }
     public static func tagNodeID(_ id: Int64) -> String { "tag:\(id)" }
+
+    public static func referenceNodeID(_ id: Int64) -> String { "reference:\(id)" }
 
     public func node(_ id: String) -> Node? { nodes.first { $0.id == id } }
 

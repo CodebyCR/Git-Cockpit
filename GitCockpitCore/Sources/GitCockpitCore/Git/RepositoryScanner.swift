@@ -17,8 +17,10 @@ public enum RepositoryScanner {
 
     /// Repository roots at or below `root`. Stops descending at repository roots
     /// and skips hidden folders, packages, symlinks, build output and dependency checkouts.
-    public static func repositoryRoots(below root: URL) -> [String] {
+    /// - Parameter ignored: Paths that are left out, with everything inside them.
+    public static func repositoryRoots(below root: URL, skipping ignored: Set<String> = []) -> [String] {
         let root = root.standardizedFileURL
+        if ignored.contains(root.path) { return [] }
         if isRepositoryRoot(root) { return [root.path] }
 
         let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey, .isPackageKey]
@@ -35,7 +37,7 @@ public enum RepositoryScanner {
                   values.isSymbolicLink != true
             else { continue }
 
-            if values.isPackage == true || isDependencyFolder(url) {
+            if values.isPackage == true || isDependencyFolder(url) || ignored.contains(url.path) {
                 enumerator.skipDescendants()
                 continue
             }
@@ -52,10 +54,18 @@ public enum RepositoryScanner {
     public static func isDependencyFolder(_ url: URL) -> Bool {
         let name = url.lastPathComponent
         if skippedFolderNames.contains(name) { return true }
-        return isDerivedDataFolderName(name)
-            && ["SourcePackages", "Build", "Logs", "Index.noindex"].contains { child in
-                FileManager.default.fileExists(atPath: url.appending(path: child).path)
-            }
+        return isXcodeDerivedDataFolder(url)
+    }
+
+    /// True for a folder that Xcode created for one project, going by its name and content.
+    static func isXcodeDerivedDataFolder(_ url: URL) -> Bool {
+        isDerivedDataFolderName(url.lastPathComponent) && hasDerivedDataContent(url)
+    }
+
+    static func hasDerivedDataContent(_ url: URL) -> Bool {
+        ["SourcePackages", "Build", "Logs", "Index.noindex"].contains { child in
+            FileManager.default.fileExists(atPath: url.appending(path: child).path)
+        }
     }
 
     /// Xcode names derived data folders `<Project>-<28 lowercase letters>`.

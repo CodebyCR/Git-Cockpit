@@ -93,7 +93,13 @@ extension CockpitStore {
     /// Moves every entry of `plan` with status `.move` (optionally only `paths`), creating the
     /// language folders. If no location covers `root`, it becomes one first, so the moved
     /// repositories don't each turn into a location of their own.
-    public func applyLanguageSort(_ plan: [LanguageMove], root: String, only paths: Set<String>? = nil) throws -> [LanguageMove] {
+    /// - Parameter onProgress: Called with the result of every move, right after it.
+    public func applyLanguageSort(
+        _ plan: [LanguageMove],
+        root: String,
+        only paths: Set<String>? = nil,
+        onProgress: ((LanguageMove) -> Void)? = nil
+    ) throws -> [LanguageMove] {
         let root = Self.canonicalPath(root)
         let toMove = plan.filter { $0.status == .move && (paths?.contains($0.path) ?? true) }
         if !toMove.isEmpty, try !searchPaths().contains(where: { Self.path(root, isInside: $0.path) }) {
@@ -113,6 +119,7 @@ extension CockpitStore {
                 result.status = .failed
                 result.error = error.localizedDescription
             }
+            onProgress?(result)
             return result
         }
     }
@@ -130,9 +137,34 @@ extension CockpitStore {
     /// build files (CMake, Makefile, Dockerfile) only count if there is nothing else.
     static func mainLanguage(at path: String) async -> String? {
         if let language = manifestLanguage(at: path) { return language }
+        if let bytes = trackedLanguageBytes(at: path) {
+            let largest = bytes.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.map(\.key)
+            return largest.first { !buildLanguages.contains($0) } ?? largest.first
+        }
         guard let report = try? await ProjectInsights.report(at: path, includeHistory: false) else { return nil }
         let shares = report.shares(by: .bytes, kinds: [.programming])
         return (shares.first { !buildLanguages.contains($0.language) } ?? shares.first)?.language
+    }
+
+    /// Bytes per programming language of the files git knows, or nil if `path` is no work tree. Only looks
+    /// at names and sizes: a full `ProjectInsights` report reads every file, seconds for a large repository.
+    static func trackedLanguageBytes(at path: String) -> [String: Int]? {
+        guard let files = Git(path: path).run("ls-files", "-z", "--cached", "--others", "--exclude-standard") else {
+            return nil
+        }
+        var bytes: [String: Int] = [:]
+        for file in files.split(separator: "\0") {
+            let components = file.split(separator: "/")
+            guard let name = components.last,
+                  let language = Language.detect(fileName: String(name)), language.kind == .programming,
+                  !components.contains(where: { ProjectScanner.defaultExcludedDirectories.contains(String($0)) }),
+                  let values = try? URL(fileURLWithPath: path).appending(path: String(file))
+                      .resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+                  values.isRegularFile == true, let size = values.fileSize
+            else { continue }
+            bytes[language.name, default: 0] += size
+        }
+        return bytes
     }
 
     static let buildLanguages: Set<String> = ["CMake", "Makefile", "Dockerfile"]

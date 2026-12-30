@@ -14,7 +14,8 @@ public struct MoveRepositoryResult: Sendable {
     public var newPath: String
     /// The location stored as search path for the new place, or nil if one already covers it.
     public var addedSearchPath: String?
-    public var repository: RepositoryWrapper
+    /// Nil if the clone is on the ignore list; it stays there with its new path.
+    public var repository: RepositoryWrapper?
 }
 
 extension CockpitStore {
@@ -70,8 +71,12 @@ extension CockpitStore {
     /// Database part of a move: project path, plus the locations that pointed at the old place.
     private func relocateProject(from source: String, to destination: String) throws -> MoveRepositoryResult {
         let name = URL(fileURLWithPath: destination).lastPathComponent
-        let repository: RepositoryWrapper
+        // An entry at the new place is left from a folder that is gone.
+        try database.run("DELETE FROM ignored_path WHERE path = ?;", [destination])
+        let wasIgnored = try database.run("UPDATE ignored_path SET path = ? WHERE path = ?;", [destination, source]) > 0
+        let repository: RepositoryWrapper?
         if let existing = try self.repository(localPath: source) {
+            try vacate(destination, for: existing)
             let githubFullName = GitRemote.originURL(ofRepositoryAt: destination).flatMap(GitRemote.gitHubFullName)
                 ?? existing.githubFullName
             try database.run(
@@ -82,6 +87,8 @@ extension CockpitStore {
                 [destination, name, githubFullName, Date.now, existing.id]
             )
             repository = try self.repository(id: existing.id)!
+        } else if wasIgnored {
+            repository = nil
         } else {
             repository = try registerLocalRepository(at: destination)
         }
@@ -92,9 +99,26 @@ extension CockpitStore {
         }
 
         let covered = try searchPaths().contains { Self.path(destination, isInside: $0.path) }
-        let added = covered ? nil : try addSearchPath(destination).path
+        let added = covered || wasIgnored ? nil : try addSearchPath(destination).path
 
         return MoveRepositoryResult(oldPath: source, newPath: destination, addedSearchPath: added, repository: repository)
+    }
+
+    /// Frees `path` (unique per project) for `project`. Another project can have it although nothing was
+    /// there on disk: a clone deleted long ago whose tags or cards were kept, or a scan in another
+    /// process that registered the moved folder before this move reached the database.
+    func vacate(_ path: String, for project: RepositoryWrapper) throws {
+        guard let occupant = try repository(localPath: path), occupant.id != project.id else { return }
+        if let mine = project.githubFullName, let theirs = occupant.githubFullName,
+           mine.caseInsensitiveCompare(theirs) != .orderedSame {
+            // A different repository: it keeps its board, as a project without a local clone.
+            try database.run(
+                "UPDATE repository_wrapper SET local_path = NULL, updated_at = ? WHERE id = ?;",
+                [Date.now, occupant.id]
+            )
+        } else {
+            try merge(occupant, into: project)
+        }
     }
 
     /// A new folder name for a clone: nil keeps the current one, otherwise it must be a single path component.

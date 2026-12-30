@@ -79,6 +79,47 @@ scan.
 Every database has a built-in favorites tag (it can be renamed, not deleted). `set_favorite` adds or
 removes a project, and `list_projects` with `favorites_only` lists them.
 
+## Removing projects and managing locations
+
+`list_projects` marks projects whose folder is gone with `missing: true`. `remove_project` removes a project:
+`files: "keep"` leaves the clone and ignores it in scans (`list_ignored_paths`, `unignore_path`),
+`files: "trash"` moves it to the Trash. It is refused while the project has content or the clone has work that
+exists nowhere else; tell the user the reasons and use `force` only after they agreed.
+
+`list_locations`, `add_location` and `remove_location` manage the scanned folders. `move_location` moves a
+whole folder on disk and keeps the boards of all projects in it; ask first.
+
+## DerivedData
+
+`find_derived_data` lists Xcode's build folders with size, project and `is_orphan` (the project no longer
+exists). Show the user what you would delete and ask first; `delete_derived_data` then moves the given `paths`
+to the Trash. Leave folders with `in_use_by` alone unless the user says otherwise.
+
+## References
+
+`get_project` returns the project's open `references`: forum posts, issues and pull requests in other
+repositories, reference projects, documentation. When the work waits for such a page or builds on it, record it
+with `add_reference` and say in `note` why it matters; link the card with `card_id`. `update_reference` with
+`open: false` settles it. `sync_reference_issues` does that for GitHub issues that were closed.
+
+## Shared notes
+
+`get_project` also returns `shared_notes`: titles of notes that apply to every project, such as test devices,
+simulators, VMs, shared containers, CI limits and conventions. Read the relevant ones with `read_shared_note`
+before you ask the user about their setup. When you learn a fact of that kind, put it there with
+`write_shared_note` (read the note first; `content` replaces the text). Never store passwords or tokens, only
+where they are kept.
+
+## Tags
+
+Write `#word` in a card's title or body to tag the card; its project then shows the tag too. The tag is
+created if it is new, so look at `list_tags` first and reuse one: `#game-boy` is the tag "Game Boy", and case
+doesn't matter. Taking the word out removes the tag from the card. Put anything that starts with `#` but is no
+tag (`#include`, `#Preview`) in backticks. `#12` is an issue or card, never a tag.
+
+`tag_project` and `untag_project` change the tags assigned to a project itself and keep the others.
+`search` with `#word` finds the projects and cards that carry a tag.
+
 ## Automatic tags
 
 Besides favorites, every database has four built-in tags Git Cockpit assigns itself from the commit
@@ -92,11 +133,12 @@ They cannot be set by hand; `refresh_auto_tags` recomputes them.
 Its edges are:
 
 - `belongs_to`: card → its project
-- `tagged`: project → tag
+- `tagged`: project or card → tag
 - `mentions`: card or project notes → the card or project the text names. `evidence` holds the
   matched text, e.g. `#12`, `card 179`, owner/repo, an issue URL or a project name.
 - `depends_on`: project → a project its Swift package depends on. `evidence` holds the file.
 - `linked`: explicit card links with `link_kind` and `link_id`.
+- `references`: project or card → an open external page. Projects that refer to the same page share the node.
 
 Before you work on a card, call it with `project` (default `depth` 2). It shows which other projects,
 issues and cards the work touches, e.g. a package another app depends on, or a card that blocks this

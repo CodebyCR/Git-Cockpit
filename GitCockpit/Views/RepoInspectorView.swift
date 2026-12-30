@@ -191,7 +191,7 @@ private struct RepositoryDetails: View {
 
     private var tags: some View {
         InspectorSection("Tags") {
-            MultiTagView(tags: dataStore.tagsBinding(for: repository))
+            MultiTagView(tags: dataStore.tags(for: repository), assigned: dataStore.tagsBinding(for: repository))
         }
     }
 

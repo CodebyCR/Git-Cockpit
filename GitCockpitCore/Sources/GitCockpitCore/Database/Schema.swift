@@ -177,6 +177,61 @@ enum Schema {
             ON card_link (card_id, IFNULL(target_card_id, 0), IFNULL(target_repository_id, 0), kind);
         CREATE INDEX card_link_target_card ON card_link (target_card_id);
         CREATE INDEX card_link_target_repository ON card_link (target_repository_id);
+        """,
+        // v6: tags of cards, from the `#words` in their text. `project_tag` is what a project shows: its
+        // own tags and those of its cards. Only the two tables are written. A later migration that rebuilds
+        // `card` has to drop the view first and create it again.
+        """
+        CREATE TABLE card_tag (
+            card_id  INTEGER NOT NULL REFERENCES card(id) ON DELETE CASCADE,
+            tag_id   INTEGER NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
+            PRIMARY KEY (card_id, tag_id)
+        );
+
+        CREATE INDEX card_tag_tag ON card_tag (tag_id);
+
+        CREATE VIEW project_tag AS
+            SELECT repository_id, tag_id FROM repository_tag
+            UNION
+            SELECT card.repository_id, card_tag.tag_id
+            FROM card_tag JOIN card ON card.id = card_tag.card_id;
+        """,
+        // v7: notes that apply to all projects.
+        """
+        CREATE TABLE shared_note (
+            id          INTEGER PRIMARY KEY,
+            title       TEXT NOT NULL,
+            content     TEXT NOT NULL DEFAULT '',
+            created_at  REAL NOT NULL,
+            updated_at  REAL NOT NULL
+        );
+        """,
+        // v8: external pages of a project (forum posts, issues of other repositories, documentation).
+        """
+        CREATE TABLE project_reference (
+            id             INTEGER PRIMARY KEY,
+            repository_id  INTEGER NOT NULL REFERENCES repository_wrapper(id) ON DELETE CASCADE,
+            card_id        INTEGER REFERENCES card(id) ON DELETE SET NULL,
+            url            TEXT NOT NULL,
+            title          TEXT NOT NULL,
+            kind           TEXT NOT NULL,
+            note           TEXT NOT NULL DEFAULT '',
+            is_open        INTEGER NOT NULL DEFAULT 1,
+            remote_state   TEXT CHECK (remote_state IN ('open', 'closed')),
+            created_at     REAL NOT NULL,
+            updated_at     REAL NOT NULL,
+            UNIQUE (repository_id, url)
+        );
+
+        CREATE INDEX project_reference_card ON project_reference (card_id);
+        """,
+        // v9: clones that scans skip (their project was removed, the folder kept).
+        """
+        CREATE TABLE ignored_path (
+            id          INTEGER PRIMARY KEY,
+            path        TEXT NOT NULL UNIQUE,
+            created_at  REAL NOT NULL
+        );
         """
     ]
 

@@ -18,12 +18,15 @@ extension CockpitStore {
             throw CockpitError.invalidInput("'\(url.path)' is not a folder.")
         }
 
-        let roots = RepositoryScanner.repositoryRoots(below: url)
+        // Ignored clones stay ignored, except one that is asked for itself.
+        let ignored = Set(try ignoredPaths().map(\.path)).filter { !Self.path(url.path, isInside: $0) }
+        let roots = RepositoryScanner.repositoryRoots(below: url, skipping: ignored)
         guard !roots.isEmpty else {
             throw CockpitError.invalidInput("No git repository found in '\(url.path)'.")
         }
 
         return try database.transaction {
+            for entry in try ignoredPaths() where Self.path(url.path, isInside: entry.path) { try unignorePath(entry.path) }
             let covered = try searchPaths().contains { Self.path(url.path, isInside: $0.path) }
             let added = covered ? nil : try addSearchPath(url.path).path
             let repositories = try roots.map(registerLocalRepository(at:))
@@ -93,10 +96,12 @@ public struct SearchResults: Sendable {
     public var cards: [Card] = []
     /// Projects whose notes contain the query.
     public var notes: [RepositoryWrapper] = []
+    /// Notes for all projects whose title or text contains the query.
+    public var sharedNotes: [SharedNote] = []
     /// Tags whose name contains the query; their projects are part of `projects`.
     public var tags: [Tag] = []
 
-    public var isEmpty: Bool { projects.isEmpty && cards.isEmpty && notes.isEmpty && tags.isEmpty }
+    public var isEmpty: Bool { projects.isEmpty && cards.isEmpty && notes.isEmpty && sharedNotes.isEmpty && tags.isEmpty }
 
     public init() {}
 }
@@ -105,7 +110,7 @@ extension CockpitStore {
     /// Search over project names, paths, GitHub names, tags, card titles/bodies and notes that ignores
     /// case, diacritics, spaces and punctuation (see `SearchKey`): "Git Cockpit" finds "Git-Cockpit".
     /// A query starting with `#` searches tags only: `#swift` finds the tags starting with "swift"
-    /// and the projects that carry them.
+    /// and the projects and cards that carry them.
     public func search(_ query: String, limit: Int = 50) throws -> SearchResults {
         var trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let tagsOnly = trimmed.hasPrefix("#")
@@ -133,12 +138,17 @@ extension CockpitStore {
         let tagIDs = results.tags.map(\.id)
         let tagged = tagIDs.isEmpty ? [] : try database.query("""
             SELECT DISTINCT w.* FROM repository_wrapper w
-            JOIN repository_tag rt ON rt.repository_id = w.id
+            JOIN project_tag rt ON rt.repository_id = w.id
             WHERE rt.tag_id IN (\(tagIDs.map(String.init).joined(separator: ",")))
             ORDER BY w.name COLLATE NOCASE LIMIT ?1;
             """, [limit]).map(Self.repository)
         if tagsOnly {
             results.projects = tagged
+            results.cards = tagIDs.isEmpty ? [] : try database.query("""
+                SELECT * FROM card WHERE id IN (
+                    SELECT card_id FROM card_tag WHERE tag_id IN (\(tagIDs.map(String.init).joined(separator: ",")))
+                ) ORDER BY updated_at DESC LIMIT ?1;
+                """, [limit]).map(Self.card)
             return results
         }
 
@@ -157,6 +167,10 @@ extension CockpitStore {
             SELECT * FROM repository_wrapper WHERE \(matches("notes"))
             ORDER BY name COLLATE NOCASE LIMIT ?2;
             """, [pattern, limit]).map(Self.repository)
+        results.sharedNotes = try database.query("""
+            SELECT * FROM shared_note WHERE \(matches("title")) OR \(matches("content"))
+            ORDER BY title COLLATE NOCASE LIMIT ?2;
+            """, [pattern, limit]).map(Self.sharedNote)
         return results
     }
 }
