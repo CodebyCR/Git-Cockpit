@@ -4,9 +4,7 @@ import Synchronization
 import Testing
 @testable import GitCockpitCore
 
-/// One after another: they share `HotfolderWatcher.shared`, and changes get lost while another test adds or
-/// removes a folder, because Swift-Hotfolder 2.2.0 then restarts its event stream.
-@Suite("Change watching", .serialized)
+@Suite("Change watching")
 struct CockpitWatcherTests {
     @Test("Database files and .git folders are classified, everything else is ignored")
     func classification() {

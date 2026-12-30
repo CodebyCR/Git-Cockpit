@@ -19,7 +19,7 @@ let package = Package(
         .package(url: "https://github.com/CodebyCR/Project-Info.git", from: "1.1.0"),
         // FSEvents-based folder watching: database changes from the CLI/MCP and repositories cloned
         // into a location show up without polling.
-        .package(url: "https://github.com/CodebyCR/Swift-Hotfolder.git", from: "2.2.0"),
+        .package(url: "https://github.com/CodebyCR/Swift-Hotfolder.git", from: "2.2.1"),
         // GitHub's Markdown parser (cmark-gfm) for READMEs: tables, task lists, autolinks, raw HTML.
         .package(url: "https://github.com/swiftlang/swift-cmark.git", branch: "gfm"),
         // The official Model Context Protocol SDK: JSON-RPC, version negotiation and stdio transport.
