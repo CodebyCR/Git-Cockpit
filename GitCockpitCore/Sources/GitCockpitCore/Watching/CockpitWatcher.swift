@@ -13,7 +13,7 @@ public actor CockpitWatcher {
     public enum Event: Sendable, Equatable {
         /// A file of the SQLite database changed (another process may have committed).
         case database
-        /// A `.git` folder appeared or disappeared below a location: rescan the repositories.
+        /// A repository appeared, disappeared, moved or was replaced below a location: rescan the repositories.
         case repositories
     }
 
@@ -26,6 +26,8 @@ public actor CockpitWatcher {
     private var databaseName = "cockpit.sqlite"
     /// Canonical location paths: a `.git` only counts if it is not inside a dependency folder below one.
     private var locations: [String] = []
+    /// Canonical paths of the clones the last scan found or skipped on purpose; nil before the first one.
+    private var repositories: Set<String>?
     private var isConfigured = false
 
     public init() {
@@ -42,9 +44,9 @@ public actor CockpitWatcher {
         let watcher = HotfolderWatcher.shared
         if !isConfigured {
             // Folders are never created by the watcher; hidden entries are filtered here (`.git` matters).
-            // No debouncing: it turns "deleted, then created" into `modified`, which is ignored for `.git`,
-            // so a clone replaced by another one would be missed. Bursts are handled by the consumer: it
-            // waits 1 s before a rescan and reloads only when `data_version` changed.
+            // No debouncing: it merges the changes of one item, but a burst here is many repositories with one
+            // change each, and it would delay the database, too. The consumer waits until the changes of all
+            // repositories settle before it rescans, and reloads only when `data_version` changed.
             let config = try WatcherConfig(
                 createNonExistingFolders: false,
                 watchInterval: 0.3,
@@ -88,6 +90,12 @@ public actor CockpitWatcher {
         }
     }
 
+    /// Tells the watcher which clones are known. A folder that is moved arrives as one change of that folder,
+    /// without any for the `.git` inside, so moves are noticed by comparing with these.
+    public func setRepositories(_ paths: some Sequence<String> & Sendable) {
+        repositories = Set(paths.map(CockpitStore.canonicalPath))
+    }
+
     public func stop() async {
         for entry in watched.values {
             entry.task.cancel()
@@ -100,7 +108,8 @@ public actor CockpitWatcher {
 
     private func handle(_ change: Change) {
         if let event = Self.event(
-            for: change, databaseFolder: databaseFolder, databaseName: databaseName, locations: locations
+            for: change, databaseFolder: databaseFolder, databaseName: databaseName, locations: locations,
+            repositories: repositories
         ) {
             continuation.yield(event)
         }
@@ -108,22 +117,37 @@ public actor CockpitWatcher {
 
     /// `databaseName` also matches its `-wal` and `-shm` companions.
     static func event(
-        for change: Change, databaseFolder: String?, databaseName: String, locations: [String] = []
+        for change: Change, databaseFolder: String?, databaseName: String, locations: [String] = [],
+        repositories: Set<String>? = nil
     ) -> Event? {
-        let url: URL
-        switch change {
-        case .created(let changed), .modified(let changed), .deleted(let changed): url = changed
-        }
+        let url = change.url
 
         if url.deletingLastPathComponent().path == databaseFolder, url.lastPathComponent.hasPrefix(databaseName) {
             return .database
         }
-        // Only the repository root matters: a new or removed `.git`, not every file inside it.
+        // Only the `.git` folder itself matters, not every file inside it. `modified` counts, too: a clone
+        // that was replaced quickly arrives like that. Commits, checkouts and fetches don't report the folder.
         if url.lastPathComponent == ".git" {
-            if case .modified = change { return nil }
             return isIgnoredRepository(url.deletingLastPathComponent().path, locations: locations) ? nil : .repositories
         }
-        return nil
+        return movesRepositories(url, locations: locations, repositories: repositories) ? .repositories : nil
+    }
+
+    /// True if a known clone was in `url`, which is gone, or if `url` is a folder with a clone that isn't known.
+    /// Goes by what is on disk, not by the kind of change: an old folder moved here arrives as `modified`.
+    private static func movesRepositories(_ url: URL, locations: [String], repositories: Set<String>?) -> Bool {
+        guard let repositories else { return false }
+        let path = url.path
+        // Nearly every change is a file inside a clone.
+        guard !repositories.contains(where: { path != $0 && CockpitStore.path(path, isInside: $0) }),
+              !isIgnoredRepository(path, locations: locations)
+        else { return false }
+        guard FileManager.default.fileExists(atPath: path) else {
+            return repositories.contains { CockpitStore.path($0, isInside: path) }
+        }
+        guard FileManager.default.directoryExists(atPath: path) else { return false }
+        // The scanner's URLs drop `/private` from paths like `/private/var`.
+        return !repositories.isSuperset(of: RepositoryScanner.repositoryRoots(below: url).map(CockpitStore.canonicalPath))
     }
 
     /// True for a `.git` the scanner would never find: below a hidden folder, build output or a dependency

@@ -292,6 +292,8 @@ final class AppDataStore {
         guard generation == scanGeneration else { return }
         // A rescan that finds the same clones leaves the library alone instead of redrawing every card.
         if repositories != scanned { repositories = scanned }
+        // Ignored clones count as known, or every change of them would look like a new one.
+        await watcher.setRepositories(scanned.map(\.pathToRoot) + ignoredPaths.map(\.path))
         isScanning = false
 
         // Every local clone becomes (or stays) a project; empty projects of clones that are gone or
