@@ -67,7 +67,6 @@ final class AppDataStore {
     /// FSEvents via Swift-Hotfolder: database folder and all locations.
     @ObservationIgnored private let watcher = CockpitWatcher()
     @ObservationIgnored private var watchUpdate: Task<Void, Never>?
-    @ObservationIgnored private var rescanTask: Task<Void, Never>?
     @ObservationIgnored private var scanGeneration = 0
     @ObservationIgnored private var hasLoaded = false
     @ObservationIgnored private var reloadGeneration = 0
@@ -171,8 +170,8 @@ final class AppDataStore {
     }
 
     /// Reacts to file system events instead of polling: a database write from the CLI or MCP server
-    /// (a changed `data_version` means another connection committed) and `.git` folders that appear or
-    /// disappear in a location (clone or delete in Finder/Terminal).
+    /// (a changed `data_version` means another connection committed) and repositories that appear, disappear
+    /// or move in a location (Finder/Terminal). The watcher reports those once they have settled.
     private func watchExternalChanges() {
         watchTask = Task { [weak self, watcher] in
             for await event in watcher.events {
@@ -183,7 +182,8 @@ final class AppDataStore {
                         self.reload()
                     }
                 case .repositories:
-                    self.scheduleRescan()
+                    // Not awaited: a scan takes seconds, and database changes must not wait for it.
+                    Task { await self.refreshRepositories() }
                 }
             }
         }
@@ -203,16 +203,6 @@ final class AppDataStore {
             } catch {
                 self?.errorMessage = String(localized: "Watching folders failed: \(error.userMessage)")
             }
-        }
-    }
-
-    /// A clone writes many files; wait until it settles, then scan once.
-    private func scheduleRescan() {
-        rescanTask?.cancel()
-        rescanTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1))
-            guard !Task.isCancelled else { return }
-            await self?.refreshRepositories()
         }
     }
 

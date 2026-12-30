@@ -1,9 +1,12 @@
 import Foundation
 import Hotfolder
+import Synchronization
 import Testing
 @testable import GitCockpitCore
 
-@Suite("Change watching")
+/// One after another: they share `HotfolderWatcher.shared`, and changes get lost while another test adds or
+/// removes a folder, because Swift-Hotfolder 2.2.0 then restarts its event stream.
+@Suite("Change watching", .serialized)
 struct CockpitWatcherTests {
     @Test("Database files and .git folders are classified, everything else is ignored")
     func classification() {
@@ -139,6 +142,34 @@ struct CockpitWatcherTests {
             try FileManager.default.moveItem(atPath: outside + "/Group", toPath: root + "/Group")
         })
         await back.stop()
+    }
+
+    @Test("Many new clones in several locations are one event and don't delay the database", .timeLimit(.minutes(1)))
+    func liveBurst() async throws {
+        let roots = [try makeLocation(), try makeLocation()]
+        let support = roots[0] + "-support"
+        try FileManager.default.createDirectory(atPath: support, withIntermediateDirectories: true)
+        defer { for path in roots + [support] { try? FileManager.default.removeItem(atPath: path) } }
+        try await Task.sleep(for: .seconds(1))
+
+        let watcher = CockpitWatcher()
+        try await watcher.watch(database: URL(fileURLWithPath: support + "/cockpit.sqlite"), locations: [roots[0]])
+        // The second location is added while the watcher runs.
+        try await watcher.watch(database: URL(fileURLWithPath: support + "/cockpit.sqlite"), locations: roots)
+        await watcher.setRepositories(roots.flatMap { [$0 + "/App", $0 + "/Group/Tool"] })
+        try await Task.sleep(for: .milliseconds(500))
+
+        let received = Mutex<[CockpitWatcher.Event]>([])
+        let reader = Task { for await event in watcher.events { received.withLock { $0.append(event) } } }
+        defer { reader.cancel() }
+        for index in 0..<20 { try makeClone(roots[index % 2] + "/New\(index)") }
+        try Data("x".utf8).write(to: URL(fileURLWithPath: support + "/cockpit.sqlite-wal"))
+
+        try await Task.sleep(for: .seconds(4))
+        let events = received.withLock { $0 }
+        #expect(events.first == .database, "got \(events)")
+        #expect(events.filter { $0 == .repositories }.count == 1, "got \(events)")
+        await watcher.stop()
     }
 
     @Test("A new clone in a location and a database write arrive as events", .timeLimit(.minutes(1)))
