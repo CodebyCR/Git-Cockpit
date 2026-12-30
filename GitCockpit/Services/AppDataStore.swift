@@ -553,13 +553,14 @@ final class AppDataStore {
 // MARK: - Project detail
 
 enum ProjectTab: String, CaseIterable, Identifiable {
-    case board, notes, insights, graph
+    case board, notes, references, insights, graph
     var id: Self { self }
 
     var title: LocalizedStringKey {
         switch self {
         case .board: "Board"
         case .notes: "Notes"
+        case .references: "References"
         case .insights: "Insights"
         case .graph: "Graph"
         }
@@ -569,6 +570,7 @@ enum ProjectTab: String, CaseIterable, Identifiable {
         switch self {
         case .board: "rectangle.split.3x1"
         case .notes: "note.text"
+        case .references: "link"
         case .insights: "chart.bar.xaxis"
         case .graph: "point.3.connected.trianglepath.dotted"
         }

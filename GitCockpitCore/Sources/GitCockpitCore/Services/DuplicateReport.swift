@@ -15,9 +15,11 @@ public struct DuplicateReport: Encodable, Sendable {
         public var cardCounts: [String: Int]
         public var agentEntries: Int
         public var hasNotes: Bool
+        /// Links to external pages (see `ProjectReference`).
+        public var references: Int
         public var tags: [String]
         /// True if deleting the folder loses nothing: no uncommitted changes, nothing unpushed,
-        /// and no board data (cards, notes, agent entries) that only this clone's project holds.
+        /// and no board data (cards, notes, references, agent entries) that only this clone's project holds.
         /// Nil without git state.
         public var safeToRemove: Bool?
         /// Why `safeToRemove` is false, in plain words.
@@ -44,6 +46,7 @@ public struct DuplicateReport: Encodable, Sendable {
 
         let counts = try store.cardCounts()
         let agentCounts = try store.agentEntryCounts()
+        let referenceCounts = Dictionary(grouping: try store.references(), by: \.repositoryID).mapValues(\.count)
         let tagNames = Dictionary(uniqueKeysWithValues: try store.tags().map { ($0.id, $0.name) })
         let tagIDs = try store.repositoryTagIDs()
 
@@ -59,6 +62,7 @@ public struct DuplicateReport: Encodable, Sendable {
                     cardCounts: Dictionary(uniqueKeysWithValues: cardCounts.map { ($0.key.rawValue, $0.value) }),
                     agentEntries: agentCounts[project.id] ?? 0,
                     hasNotes: !project.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                    references: referenceCounts[project.id] ?? 0,
                     tags: (tagIDs[project.id] ?? []).compactMap { tagNames[$0] }.sorted(),
                     safeToRemove: nil,
                     blockers: []
@@ -89,7 +93,7 @@ public struct DuplicateReport: Encodable, Sendable {
     // MARK: - Recommendation
 
     private static func boardWeight(_ clone: Clone) -> Int {
-        clone.cardCounts.values.reduce(0, +) + clone.agentEntries + (clone.hasNotes ? 1 : 0) + clone.tags.count
+        clone.cardCounts.values.reduce(0, +) + clone.agentEntries + clone.references + (clone.hasNotes ? 1 : 0) + clone.tags.count
     }
 
     /// Board data first (moving it is work), then unsaved work, then the newest commit, then the shortest path.
@@ -122,6 +126,7 @@ public struct DuplicateReport: Encodable, Sendable {
         if cards > 0 { result.append("\(cards) card(s) on its board") }
         if clone.agentEntries > 0 { result.append("\(clone.agentEntries) agent entr\(clone.agentEntries == 1 ? "y" : "ies")") }
         if clone.hasNotes { result.append("project notes") }
+        if clone.references > 0 { result.append("\(clone.references) reference(s)") }
         return result
     }
 

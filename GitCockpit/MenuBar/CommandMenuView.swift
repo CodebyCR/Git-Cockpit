@@ -125,10 +125,10 @@ struct CommandMenuView: Commands {
         }
     }
 
-    /// Board, Notes, Insights and Graph of the open project, or of the repository selected in the library.
+    /// Board, Notes, References, Insights and Graph of the open project, or of the repository selected in the library.
     @ViewBuilder
     private var projectTabButtons: some View {
-        let keys: [ProjectTab: KeyEquivalent] = [.board: "1", .notes: "2", .insights: "3", .graph: "4"]
+        let keys: [ProjectTab: KeyEquivalent] = [.board: "1", .notes: "2", .insights: "3", .graph: "4", .references: "5"]
         ForEach(ProjectTab.allCases) { tab in
             Button {
                 if let id = dataStore.openedProjectID {

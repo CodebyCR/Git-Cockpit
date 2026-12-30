@@ -191,7 +191,7 @@ final class GraphScene {
             let color: NSColor = switch edge.kind {
             // The color says which project or tag it belongs to.
             case .belongsTo, .tagged: colors[edge.target] ?? .gray
-            case .mentions, .dependsOn, .linked: NSColor(edge.kind.color)
+            case .mentions, .dependsOn, .linked, .references: NSColor(edge.kind.color)
             }
             let parts = makeEdge(from: source, to: target, color: color, isDirected: edge.kind.isDirected)
             root.addChild(parts.entity)

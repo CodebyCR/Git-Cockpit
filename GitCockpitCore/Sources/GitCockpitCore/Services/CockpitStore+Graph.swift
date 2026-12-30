@@ -12,14 +12,15 @@ extension CockpitStore {
     /// that have no open cards and that nothing names, links or depends on, unless
     /// `options.includeIdleRepositories` is set.
     public func projectGraph(options: ProjectGraphOptions = ProjectGraphOptions()) throws -> ProjectGraph {
-        let (repositories, cards, tags, repositoryTags, cardTags, links) = try database.read {
+        let (repositories, cards, tags, repositoryTags, cardTags, links, references) = try database.read {
             (
                 try self.repositories(),
                 try database.query("SELECT * FROM card ORDER BY repository_id, position, id;").map(Self.card),
                 try self.tags(),
                 try repositoryTagIDs(),
                 try cardTagIDs(),
-                try cardLinks()
+                try cardLinks(),
+                try self.references()
             )
         }
         let openCards = cards.filter { $0.status != .done }
@@ -78,6 +79,19 @@ extension CockpitStore {
                 continue
             }
             graph.add(edge: ProjectGraph.cardNodeID(link.cardID), target, .linked, linkKind: link.kind, linkID: link.id)
+        }
+
+        // Settled references are left out, like cards in `done`. The same page in several projects is one node.
+        let openReferences = references.filter(\.isOpen).sorted { $0.id < $1.id }
+        for group in Dictionary(grouping: openReferences, by: \.url).values {
+            let id = ProjectGraph.referenceNodeID(group[0].id)
+            graph.add(ProjectGraph.Node(id: id, kind: .reference, title: group[0].title, url: group[0].url))
+            for reference in group {
+                graph.add(edge: ProjectGraph.repositoryNodeID(reference.repositoryID), id, .references)
+                if let card = reference.cardID, openCardIDs.contains(card) {
+                    graph.add(edge: ProjectGraph.cardNodeID(card), id, .references)
+                }
+            }
         }
 
         if !options.includeIdleRepositories {
@@ -166,7 +180,7 @@ private struct GraphBuilder {
     func build() -> ProjectGraph {
         // Edges may point at nodes that are not in the graph (e.g. a project removed as idle).
         let kept = edges.values.filter { nodes[$0.source] != nil && nodes[$0.target] != nil }
-        let order: [ProjectGraph.NodeKind: Int] = [.repository: 0, .card: 1, .tag: 2]
+        let order: [ProjectGraph.NodeKind: Int] = [.repository: 0, .card: 1, .tag: 2, .reference: 3]
         return ProjectGraph(
             nodes: nodes.values.sorted {
                 (order[$0.kind]!, $0.title.lowercased(), $0.id) < (order[$1.kind]!, $1.title.lowercased(), $1.id)

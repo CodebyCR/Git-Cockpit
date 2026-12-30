@@ -57,6 +57,8 @@ struct ProjectDetailView: View {
                         board
                     case .notes:
                         ProjectNotesView(wrapper: wrapper)
+                    case .references:
+                        ProjectReferencesView(repositoryID: repositoryID).id(repositoryID)
                     case .graph:
                         GraphView(scope: .project(repositoryID))
                             .id(repositoryID)
@@ -164,7 +166,7 @@ struct ProjectDetailView: View {
     }
 
     private func availableTabs(for wrapper: RepositoryWrapper) -> [ProjectTab] {
-        wrapper.localPath == nil ? [.board, .notes, .graph] : ProjectTab.allCases
+        wrapper.localPath == nil ? [.board, .notes, .references, .graph] : ProjectTab.allCases
     }
 
     @ToolbarContentBuilder

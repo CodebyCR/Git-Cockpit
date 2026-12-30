@@ -205,6 +205,25 @@ enum Schema {
             created_at  REAL NOT NULL,
             updated_at  REAL NOT NULL
         );
+        """,
+        // v8: external pages of a project (forum posts, issues of other repositories, documentation).
+        """
+        CREATE TABLE project_reference (
+            id             INTEGER PRIMARY KEY,
+            repository_id  INTEGER NOT NULL REFERENCES repository_wrapper(id) ON DELETE CASCADE,
+            card_id        INTEGER REFERENCES card(id) ON DELETE SET NULL,
+            url            TEXT NOT NULL,
+            title          TEXT NOT NULL,
+            kind           TEXT NOT NULL,
+            note           TEXT NOT NULL DEFAULT '',
+            is_open        INTEGER NOT NULL DEFAULT 1,
+            remote_state   TEXT CHECK (remote_state IN ('open', 'closed')),
+            created_at     REAL NOT NULL,
+            updated_at     REAL NOT NULL,
+            UNIQUE (repository_id, url)
+        );
+
+        CREATE INDEX project_reference_card ON project_reference (card_id);
         """
     ]
 

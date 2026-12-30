@@ -16,7 +16,7 @@ public final class MCPServer: Sendable {
     public static let serverVersion = "0.3.0"
 
     let store: CockpitStore
-    private let issues: IssueSyncService
+    let issues: IssueSyncService
     private let encoder = CockpitJSON.makeEncoder()
 
     public init(store: CockpitStore, issues: IssueSyncService) {
@@ -95,6 +95,9 @@ public final class MCPServer: Sendable {
     Shared notes apply to every project (test devices, shared services, CI limits, conventions). get_project \
     lists their titles; read the ones that matter with read_shared_note, and record facts of that kind with \
     write_shared_note instead of repeating them per project. Never store credentials.
+
+    References are the external pages of a project: forum posts, issues of other repositories, reference \
+    projects, documentation. Add one with add_reference when the work waits for it or builds on it.
 
     The prompts start_work, handoff and clean_up_duplicates describe these workflows step by step.
     """
@@ -182,6 +185,7 @@ public final class MCPServer: Sendable {
                 latestHandoff: try store.latestHandoff(repositoryID: project.id),
                 favorite: try isFavorite(project.id),
                 tags: try projectTags(project.id),
+                references: try store.references(repositoryID: project.id).filter(\.isOpen),
                 sharedNotes: try store.sharedNotes()
             ))
 
@@ -345,6 +349,9 @@ public final class MCPServer: Sendable {
 
         case "list_shared_notes", "read_shared_note", "write_shared_note", "delete_shared_note":
             return try runSharedNoteTool(name, arguments)
+
+        case "list_references", "add_reference", "update_reference", "delete_reference", "sync_reference_issues":
+            return try await runReferenceTool(name, arguments)
 
         case "set_favorite":
             let project = try store.findRepository(try arguments.requiredString("project"))
@@ -580,12 +587,15 @@ struct ProjectBoard: Encodable {
     let agents: [AgentEntrySummary]
     /// Full text of the newest handoff: where the last session left off.
     let latestHandoff: AgentEntry?
+    /// Open external references (list_references has the settled ones, too).
+    let references: [ProjectReference]
     /// Titles of the notes that apply to every project (use read_shared_note).
     let sharedNotes: [SharedNoteSummary]
 
     init(
         _ project: RepositoryWrapper, columns: [BoardColumn], cards: [Card], agentEntries: [AgentEntry],
-        latestHandoff: AgentEntry?, favorite: Bool, tags: [ProjectTag], sharedNotes: [SharedNote]
+        latestHandoff: AgentEntry?, favorite: Bool, tags: [ProjectTag], references: [ProjectReference],
+        sharedNotes: [SharedNote]
     ) {
         let grouped = Dictionary(grouping: cards, by: \.status)
         self.project = ProjectSummary(project, counts: grouped.mapValues(\.count), favorite: favorite)
@@ -594,6 +604,7 @@ struct ProjectBoard: Encodable {
         self.columns = columns.map { ColumnCards(key: $0.key, title: $0.title, cards: grouped[$0.key] ?? []) }
         agents = agentEntries.map(AgentEntrySummary.init)
         self.latestHandoff = latestHandoff
+        self.references = references
         self.sharedNotes = sharedNotes.map(SharedNoteSummary.init)
     }
 }
@@ -671,7 +682,7 @@ extension MCPServer {
             title: "Get project board",
             description: """
                 Returns a project's notes, all kanban cards grouped by column, the agents column (entries without \
-                content), the full latest handoff and the titles of the notes shared by all projects. Call this first when you start working on a project.
+                content), the full latest handoff, the open references and the titles of the notes shared by all projects. Call this first when you start working on a project.
                 """,
             properties: ["project": projectProperty],
             required: ["project"],
@@ -982,10 +993,10 @@ extension MCPServer {
             name: "get_graph",
             title: "Get project graph",
             description: """
-                The open work as a graph. Nodes: projects, open cards (every column but done) and tags. Edges: \
+                The open work as a graph. Nodes: projects, open cards (every column but done), tags and open external references. Edges: \
                 belongs_to (card → project), tagged (project or card → tag), mentions (card or project notes → card or \
                 project they name; evidence is the matched text), depends_on (project → project its Swift \
-                package depends on; evidence is the file), linked (explicit card link; link_kind, link_id). \
+                package depends on; evidence is the file), linked (explicit card link; link_kind, link_id), references (project or card → page). \
                 With 'project' only its neighborhood within 'depth' steps. Projects that only share tags and have \
                 no open cards are left out unless include_idle is true.
                 """,
@@ -1083,7 +1094,7 @@ extension MCPServer {
             ],
             required: ["project"]
         )
-    ] + sharedNoteTools }
+    ] + sharedNoteTools + referenceTools }
 
     private static var columnProperty: [String: Any] { [
         "type": "string",

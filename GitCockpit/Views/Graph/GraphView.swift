@@ -178,7 +178,7 @@ struct GraphView: View {
         if let id = node.cardID { edit(id) } else { open(node) }
     }
 
-    /// Projects and cards open the project's board, a tag its library page.
+    /// Projects and cards open the project's board, a tag its library page, a reference the web page.
     private func open(_ node: ProjectGraph.Node) {
         switch node.kind {
         case .repository, .card:
@@ -188,6 +188,8 @@ struct GraphView: View {
                 dataStore.closeProject()
                 dataStore.pendingSidebarSelection = .tag(id)
             }
+        case .reference:
+            if let url = node.url { NSWorkspace.shared.open(url) }
         }
     }
 

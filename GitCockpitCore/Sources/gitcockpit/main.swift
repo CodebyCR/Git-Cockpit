@@ -56,6 +56,7 @@ COMMANDS
                                       which one to keep and which can be removed safely
   agents <project> [--json]           The agents column: handoffs, plans, status, reports
   agents show <id>                    One agent entry with its content
+  references <project> [--json]       External pages: forum posts, issues elsewhere, documentation
   notes [--json]                      The notes shared by all projects
   notes show <id>                     One shared note with its content
   favorite <project> [--off]          Add a project to the favorites (or remove it)
@@ -192,6 +193,7 @@ do {
         case .repository: return node.title
         case .card: return "#\(node.cardID ?? 0) \(node.title)"
         case .tag: return "#" + node.title
+        case .reference: return node.title + (node.url.map { " <\($0.absoluteString)>" } ?? "")
         }
     }
     let counts = Dictionary(grouping: graph.nodes, by: \.kind).mapValues(\.count)
@@ -209,6 +211,7 @@ do {
                 let how = switch edge.kind {
                 case .mentions: "mentions"
                 case .dependsOn: "depends on"
+                case .references: "refers to"
                 case .linked: edge.linkKind?.title ?? "linked"
                 case .belongsTo, .tagged: ""
                 }
@@ -430,6 +433,19 @@ do {
     }
 }
 
+// MARK: - References
+
+@MainActor func references(_ project: String, json: Bool) throws {
+    let references = try store.references(repositoryID: try store.findRepository(project).id)
+    if json { return try printJSON(references) }
+    guard !references.isEmpty else { return print("No references.") }
+    for reference in references {
+        print("  \(reference.isOpen ? "○" : "✓") #\(reference.id) [\(reference.kind.rawValue)] \(reference.title)")
+        print("      \(reference.url.absoluteString)")
+        if !reference.note.isEmpty { print("      \(reference.note)") }
+    }
+}
+
 // MARK: - Shared notes
 
 @MainActor func sharedNotes(json: Bool) throws {
@@ -546,6 +562,10 @@ do {
             guard let project = arguments.first else { fail("agents needs a project", code: 64) }
             try agents(project, json: json)
         }
+    case "references", "refs":
+        let json = takeFlag("--json")
+        guard let project = arguments.first else { fail("references needs a project", code: 64) }
+        try references(project, json: json)
     case "notes":
         let json = takeFlag("--json")
         if arguments.first == "show" {

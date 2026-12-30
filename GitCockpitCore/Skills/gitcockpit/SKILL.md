@@ -79,6 +79,13 @@ scan.
 Every database has a built-in favorites tag (it can be renamed, not deleted). `set_favorite` adds or
 removes a project, and `list_projects` with `favorites_only` lists them.
 
+## References
+
+`get_project` returns the project's open `references`: forum posts, issues and pull requests in other
+repositories, reference projects, documentation. When the work waits for such a page or builds on it, record it
+with `add_reference` and say in `note` why it matters; link the card with `card_id`. `update_reference` with
+`open: false` settles it. `sync_reference_issues` does that for GitHub issues that were closed.
+
 ## Shared notes
 
 `get_project` also returns `shared_notes`: titles of notes that apply to every project, such as test devices,
@@ -115,6 +122,7 @@ Its edges are:
   matched text, e.g. `#12`, `card 179`, owner/repo, an issue URL or a project name.
 - `depends_on`: project → a project its Swift package depends on. `evidence` holds the file.
 - `linked`: explicit card links with `link_kind` and `link_id`.
+- `references`: project or card → an open external page. Projects that refer to the same page share the node.
 
 Before you work on a card, call it with `project` (default `depth` 2). It shows which other projects,
 issues and cards the work touches, e.g. a package another app depends on, or a card that blocks this
