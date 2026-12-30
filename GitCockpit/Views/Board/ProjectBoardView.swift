@@ -36,6 +36,8 @@ struct ProjectDetailView: View {
     /// Card the arrow keys move from; highlighted on the board.
     @State private var selectedCardID: Int64?
     @FocusState private var isBoardFocused: Bool
+    /// The folder of the clone is gone.
+    @State private var isMissing = false
     /// The "Add card…" field being typed in; arrow keys belong to it then.
     @FocusState private var addField: CardStatus?
 
@@ -51,6 +53,7 @@ struct ProjectDetailView: View {
                     if let errorMessage {
                         errorBanner(errorMessage)
                     }
+                    if isMissing { missingBanner }
 
                     switch dataStore.projectTab {
                     case .board:
@@ -87,6 +90,7 @@ struct ProjectDetailView: View {
         .onAppear(perform: loadCards)
         .onChange(of: repositoryID) { loadCards() }
         .onChange(of: dataStore.revision) { loadCards() }
+        .task(id: "\(repositoryID) \(dataStore.revision)") { isMissing = wrapper?.isMissing ?? false }
         .task(id: repositoryID) { await syncIssues(silently: true) }
         .sheet(item: $editingCard, onDismiss: { isBoardFocused = true }, content: editor)
         .modifier(columnPrompts)
@@ -223,6 +227,16 @@ struct ProjectDetailView: View {
                 .help("Open on GitHub")
             }
         }
+    }
+
+    private var missingBanner: some View {
+        HStack {
+            Label("The folder of this project no longer exists.", systemImage: "questionmark.folder")
+            Spacer()
+            Button("Remove Project…") { dataStore.projectRemoval = RemoveProjectRequest(id: repositoryID) }
+        }
+        .padding(8)
+        .background(.orange.opacity(0.18))
     }
 
     private func errorBanner(_ message: String) -> some View {

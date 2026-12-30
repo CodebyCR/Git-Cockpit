@@ -56,6 +56,8 @@ public final class CockpitStore: @unchecked Sendable {
 
     @discardableResult
     public func addSearchPath(_ path: String) throws -> SearchPath {
+        // Asking for exactly this folder outweighs having it ignored before.
+        try database.run("DELETE FROM ignored_path WHERE path = ?;", [Self.canonicalPath(path)])
         try database.run(
             "INSERT OR IGNORE INTO search_path (path, created_at) VALUES (?, ?);",
             [path, Date.now]

@@ -66,6 +66,10 @@ struct NavigationManagerView: View {
             MergedBranchesSheet(request: request)
                 .environment(dataStore)
         }
+        .sheet(item: Binding(get: { dataStore.projectRemoval }, set: { dataStore.projectRemoval = $0 })) { request in
+            RemoveProjectSheet(projectID: request.id)
+                .environment(dataStore)
+        }
         .sheet(isPresented: Binding(get: { dataStore.showsDerivedData }, set: { dataStore.showsDerivedData = $0 })) {
             DerivedDataSheet()
                 .environment(dataStore)
@@ -140,6 +144,9 @@ struct NavigationManagerView: View {
                             }
                             Button("Clean Up Merged Branches…", systemImage: "arrow.triangle.branch") {
                                 dataStore.branchCleanup = .allRepositories
+                            }
+                            Button("Move Location…", systemImage: "folder.badge.gearshape") {
+                                dataStore.chooseDestinationAndMove(searchPath)
                             }
                             Divider()
                             Button("Remove Location", systemImage: "minus.circle", role: .destructive) {

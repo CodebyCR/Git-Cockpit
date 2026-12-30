@@ -69,7 +69,7 @@ extension CockpitStore {
             for folder in DerivedData.children(of: xcodeFolder) { found[folder] = .xcode }
         }
         if includeBuildFolders {
-            let paths = Set(locations.flatMap(RepositoryScanner.repositoryRoots(below:)))
+            let paths = Set(locations.flatMap { RepositoryScanner.repositoryRoots(below: $0) })
             for folder in paths.flatMap(DerivedData.buildFolders(inRepository:)) { found[folder] = .buildFolder }
         }
 

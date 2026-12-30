@@ -92,6 +92,9 @@ public final class MCPServer: Sendable {
     and untag_project change a project's own tags; list_tags shows which exist, so reuse one before \
     inventing another.
 
+    A project with 'missing: true' has lost its folder; offer to remove it with remove_project. Locations are the \
+    folders that are scanned for repositories (list_locations, add_location, remove_location, move_location).
+
     Shared notes apply to every project (test devices, shared services, CI limits, conventions). get_project \
     lists their titles; read the ones that matter with read_shared_note, and record facts of that kind with \
     write_shared_note instead of repeating them per project. Never store credentials.
@@ -356,6 +359,10 @@ public final class MCPServer: Sendable {
         case "find_derived_data", "delete_derived_data":
             return try await runDerivedDataTool(name, arguments)
 
+        case "remove_project", "list_ignored_paths", "unignore_path",
+             "list_locations", "add_location", "remove_location", "move_location":
+            return try runProjectTool(name, arguments)
+
         case "set_favorite":
             let project = try store.findRepository(try arguments.requiredString("project"))
             let favorite = arguments.bool("favorite") ?? true
@@ -401,7 +408,7 @@ public final class MCPServer: Sendable {
             oldPath: result.oldPath,
             newPath: result.newPath,
             addedLocation: result.addedSearchPath,
-            project: ProjectSummary(result.repository, counts: counts[result.repository.id] ?? [:])
+            project: result.repository.map { ProjectSummary($0, counts: counts[$0.id] ?? [:]) }
         ))
     }
 
@@ -562,6 +569,8 @@ struct ProjectSummary: Encodable {
     let githubFullName: String?
     let cardCounts: [String: Int]
     let favorite: Bool?
+    /// True if the folder at `localPath` no longer exists; left out otherwise.
+    let missing: Bool?
 
     init(_ project: RepositoryWrapper, counts: [CardStatus: Int], favorite: Bool? = nil) {
         id = project.id
@@ -570,6 +579,7 @@ struct ProjectSummary: Encodable {
         githubFullName = project.githubFullName
         cardCounts = Dictionary(uniqueKeysWithValues: counts.map { ($0.key.rawValue, $0.value) })
         self.favorite = favorite
+        missing = project.isMissing ? true : nil
     }
 }
 
@@ -661,7 +671,8 @@ struct MoveOutput: Encodable {
     let oldPath: String
     let newPath: String
     let addedLocation: String?
-    let project: ProjectSummary
+    /// Nil for an ignored clone.
+    let project: ProjectSummary?
 }
 
 
@@ -1097,7 +1108,7 @@ extension MCPServer {
             ],
             required: ["project"]
         )
-    ] + sharedNoteTools + referenceTools + derivedDataTools }
+    ] + sharedNoteTools + referenceTools + derivedDataTools + projectTools }
 
     private static var columnProperty: [String: Any] { [
         "type": "string",

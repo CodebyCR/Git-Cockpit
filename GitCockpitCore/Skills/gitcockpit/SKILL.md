@@ -79,6 +79,16 @@ scan.
 Every database has a built-in favorites tag (it can be renamed, not deleted). `set_favorite` adds or
 removes a project, and `list_projects` with `favorites_only` lists them.
 
+## Removing projects and managing locations
+
+`list_projects` marks projects whose folder is gone with `missing: true`. `remove_project` removes a project:
+`files: "keep"` leaves the clone and ignores it in scans (`list_ignored_paths`, `unignore_path`),
+`files: "trash"` moves it to the Trash. It is refused while the project has content or the clone has work that
+exists nowhere else; tell the user the reasons and use `force` only after they agreed.
+
+`list_locations`, `add_location` and `remove_location` manage the scanned folders. `move_location` moves a
+whole folder on disk and keeps the boards of all projects in it; ask first.
+
 ## DerivedData
 
 `find_derived_data` lists Xcode's build folders with size, project and `is_orphan` (the project no longer

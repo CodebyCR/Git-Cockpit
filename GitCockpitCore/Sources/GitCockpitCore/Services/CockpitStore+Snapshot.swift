@@ -23,6 +23,8 @@ public struct CockpitSnapshot: Sendable {
     public let cardCounts: [Int64: [CardStatus: Int]]
     /// Number of agent entries (handoffs, plans, …) per project id.
     public let agentEntryCounts: [Int64: Int]
+    /// Clones that scans skip.
+    public let ignoredPaths: [IgnoredPath]
     /// Notes that apply to all projects, by title.
     public let sharedNotes: [SharedNote]
     /// `PRAGMA data_version` at the time of the read, to spot later commits of other processes.
@@ -59,6 +61,7 @@ extension CockpitStore {
                 columns: try columns(),
                 cardCounts: try cardCounts(),
                 agentEntryCounts: try agentEntryCounts(),
+                ignoredPaths: try ignoredPaths(),
                 sharedNotes: try sharedNotes(),
                 dataVersion: dataVersion()
             )
@@ -70,6 +73,9 @@ extension CockpitStore {
     @concurrent
     public func syncLocalRepositories(_ records: [LocalRepositoryRecord]) async throws {
         try database.transaction {
+            // The scan may have started before a project was removed.
+            let ignored = Set(try ignoredPaths().map(\.path))
+            let records = records.filter { !ignored.contains($0.localPath) }
             for record in records {
                 try upsertRepository(name: record.name, localPath: record.localPath, githubFullName: record.githubFullName)
             }

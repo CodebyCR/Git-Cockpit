@@ -18,12 +18,15 @@ extension CockpitStore {
             throw CockpitError.invalidInput("'\(url.path)' is not a folder.")
         }
 
-        let roots = RepositoryScanner.repositoryRoots(below: url)
+        // Ignored clones stay ignored, except one that is asked for itself.
+        let ignored = Set(try ignoredPaths().map(\.path)).filter { !Self.path(url.path, isInside: $0) }
+        let roots = RepositoryScanner.repositoryRoots(below: url, skipping: ignored)
         guard !roots.isEmpty else {
             throw CockpitError.invalidInput("No git repository found in '\(url.path)'.")
         }
 
         return try database.transaction {
+            for entry in try ignoredPaths() where Self.path(url.path, isInside: entry.path) { try unignorePath(entry.path) }
             let covered = try searchPaths().contains { Self.path(url.path, isInside: $0.path) }
             let added = covered ? nil : try addSearchPath(url.path).path
             let repositories = try roots.map(registerLocalRepository(at:))

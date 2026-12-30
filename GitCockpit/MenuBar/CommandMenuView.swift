@@ -181,5 +181,11 @@ struct CommandMenuView: Commands {
         }
         .keyboardShortcut("c", modifiers: [.command, .option])
         .disabled(repository == nil)
+
+        Button("Remove Project…") {
+            let id = dataStore.openedProjectID ?? repository.flatMap { dataStore.wrapper(for: $0)?.id }
+            dataStore.projectRemoval = id.map { RemoveProjectRequest(id: $0) }
+        }
+        .disabled(dataStore.openedProjectID == nil && repository == nil)
     }
 }

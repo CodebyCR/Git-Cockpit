@@ -116,9 +116,7 @@ public struct DuplicateReport: Encodable, Sendable {
         var result: [String] = []
         if clone.projectID == keep?.projectID { result.append("recommended clone to keep") }
         if let git = clone.git {
-            if git.uncommittedChanges > 0 { result.append("\(git.uncommittedChanges) uncommitted change(s)") }
-            if let ahead = git.ahead, ahead > 0 { result.append("\(ahead) unpushed commit(s) on \(git.branch ?? "HEAD")") }
-            if git.upstream == nil { result.append("branch \(git.branch ?? "HEAD") has no tracking branch, unpushed commits unknown") }
+            result += localWork(git)
         } else if includeGitState {
             result.append("git state could not be read")
         }
@@ -127,6 +125,15 @@ public struct DuplicateReport: Encodable, Sendable {
         if clone.agentEntries > 0 { result.append("\(clone.agentEntries) agent entr\(clone.agentEntries == 1 ? "y" : "ies")") }
         if clone.hasNotes { result.append("project notes") }
         if clone.references > 0 { result.append("\(clone.references) reference(s)") }
+        return result
+    }
+
+    /// Work on the checked-out branch that exists only in this clone.
+    static func localWork(_ git: GitStatus) -> [String] {
+        var result: [String] = []
+        if git.uncommittedChanges > 0 { result.append("\(git.uncommittedChanges) uncommitted change(s)") }
+        if let ahead = git.ahead, ahead > 0 { result.append("\(ahead) unpushed commit(s) on \(git.branch ?? "HEAD")") }
+        if git.upstream == nil { result.append("branch \(git.branch ?? "HEAD") has no tracking branch, unpushed commits unknown") }
         return result
     }
 

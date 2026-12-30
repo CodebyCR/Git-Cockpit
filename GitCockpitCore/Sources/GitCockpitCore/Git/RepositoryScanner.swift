@@ -17,8 +17,10 @@ public enum RepositoryScanner {
 
     /// Repository roots at or below `root`. Stops descending at repository roots
     /// and skips hidden folders, packages, symlinks, build output and dependency checkouts.
-    public static func repositoryRoots(below root: URL) -> [String] {
+    /// - Parameter ignored: Paths that are left out, with everything inside them.
+    public static func repositoryRoots(below root: URL, skipping ignored: Set<String> = []) -> [String] {
         let root = root.standardizedFileURL
+        if ignored.contains(root.path) { return [] }
         if isRepositoryRoot(root) { return [root.path] }
 
         let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey, .isPackageKey]
@@ -35,7 +37,7 @@ public enum RepositoryScanner {
                   values.isSymbolicLink != true
             else { continue }
 
-            if values.isPackage == true || isDependencyFolder(url) {
+            if values.isPackage == true || isDependencyFolder(url) || ignored.contains(url.path) {
                 enumerator.skipDescendants()
                 continue
             }

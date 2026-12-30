@@ -174,6 +174,13 @@ struct RepositoryActions: View {
         if let remote = repository.remote {
             Button("Copy Remote URL", systemImage: "link") { copyToPasteboard(remote.absoluteString) }
         }
+
+        if let project = dataStore.wrapper(for: repository) {
+            Divider()
+            Button("Remove Project…", systemImage: "trash", role: .destructive) {
+                dataStore.projectRemoval = RemoveProjectRequest(id: project.id)
+            }
+        }
     }
 }
 

@@ -224,6 +224,14 @@ enum Schema {
         );
 
         CREATE INDEX project_reference_card ON project_reference (card_id);
+        """,
+        // v9: clones that scans skip (their project was removed, the folder kept).
+        """
+        CREATE TABLE ignored_path (
+            id          INTEGER PRIMARY KEY,
+            path        TEXT NOT NULL UNIQUE,
+            created_at  REAL NOT NULL
+        );
         """
     ]
 

@@ -31,6 +31,9 @@ gitcockpit sort-by-language <root>                # plan for one folder per lang
 gitcockpit auto-tags                              # update the automatic tags (Latest, Stale, …)
 gitcockpit agents <project>                       # the agents column: handoffs, plans, status, reports
 gitcockpit agents show <id>                       # one entry with its content
+gitcockpit remove <project> --keep-files|--trash  # remove a project; a kept folder is ignored by scans
+gitcockpit ignored [--remove <path>]              # clones that scans skip
+gitcockpit locations [add|remove|move …]          # folders that are scanned
 gitcockpit derived-data [--delete <path>...]      # DerivedData folders with size; --delete moves them to the Trash
 gitcockpit references <project>                   # external pages: forum posts, issues elsewhere, docs
 gitcockpit notes [show <id>]                      # notes shared by all projects
@@ -124,6 +127,10 @@ Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json
 | `list_agent_entries` | The agents column of a project, optionally filtered by kind or card |
 | `read_agent_entry` | One entry with its full content |
 | `delete_agent_entry` | Remove an entry |
+| `remove_project` | Remove a project; `files: keep` ignores the clone from now on, `trash` moves it to the Trash. Needs `force` if something would be lost |
+| `list_ignored_paths` / `unignore_path` | Clones that scans skip / stop ignoring one |
+| `list_locations` / `add_location` / `remove_location` | The folders that are scanned for repositories |
+| `move_location` | Move a location's folder on disk with all its projects |
 | `find_derived_data` | Xcode's DerivedData folders with size, project and whether that still exists |
 | `delete_derived_data` | Move such folders to the Trash (`trash: false` deletes them) |
 | `list_references` | External pages of a project: forum posts, issues elsewhere, documentation (`open_only`) |

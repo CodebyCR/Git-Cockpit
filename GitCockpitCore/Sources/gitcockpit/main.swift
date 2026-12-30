@@ -56,6 +56,11 @@ COMMANDS
                                       which one to keep and which can be removed safely
   agents <project> [--json]           The agents column: handoffs, plans, status, reports
   agents show <id>                    One agent entry with its content
+  remove <project> --keep-files|--trash [--force]
+                                      Remove a project; a kept folder is ignored by scans from now on
+  ignored [--remove <path>] [--json]  Clones that scans skip; --remove: stop ignoring one
+  locations [--json]                  The folders that are scanned for repositories
+  locations add <path> | remove <id|path> | move <id|path> <folder> [--name <new>]
   derived-data [--build-folders] [--json]
                                       DerivedData folders in the locations and in Xcode's folder, with size
   derived-data --delete <path>...     Move the given folders to the Trash (--permanently: delete, --force: even if in use)
@@ -436,6 +441,48 @@ do {
     }
 }
 
+// MARK: - Removing projects, locations
+
+@MainActor func remove(_ reference: String, files: ProjectFiles, force: Bool) throws {
+    let result = try store.removeProject(id: try store.findRepository(reference).id, files: files, force: force)
+    print("Removed \(result.name)")
+    if let path = result.ignoredPath { print("Ignoring \(tildePath(path)) from now on") }
+    if let path = result.trashPath { print("The clone is in the Trash: \(tildePath(path))") }
+}
+
+@MainActor func ignored(json: Bool) throws {
+    let paths = try store.ignoredPaths()
+    if json { return try printJSON(paths) }
+    guard !paths.isEmpty else { return print("No ignored repositories.") }
+    paths.forEach { print("  \(tildePath($0.path))") }
+}
+
+@MainActor func locations(json: Bool) throws {
+    let locations = try store.locations()
+    if json { return try printJSON(locations) }
+    guard !locations.isEmpty else { return print("No locations.") }
+    for location in locations {
+        print("  #\(location.id)  \(tildePath(location.path))  \(location.projectCount) project(s)\(location.exists ? "" : "  folder missing")")
+    }
+}
+
+@MainActor func changeLocations(_ action: String, _ arguments: [String], name: String?) throws {
+    switch (action, arguments.count) {
+    case ("add", 1):
+        let location = try store.addLocation(at: arguments[0])
+        print("Added location \(tildePath(location.path)) with \(location.projectCount) project(s)")
+    case ("remove", 1):
+        let location = try store.findLocation(arguments[0])
+        try store.removeSearchPath(id: location.id)
+        print("Removed location \(tildePath(location.path)); its files are untouched")
+    case ("move", 2):
+        let result = try store.moveLocation(id: try store.findLocation(arguments[0]).id, into: arguments[1], name: name)
+        print("Moved \(tildePath(result.oldPath)) → \(tildePath(result.newPath)) with \(result.movedProjects) project(s)")
+    default:
+        fail("usage: locations [add <path> | remove <id|path> | move <id|path> <folder> [--name <new>]]", code: 64)
+    }
+}
+
 // MARK: - DerivedData
 
 @MainActor func derivedData(buildFolders: Bool, json: Bool) async throws {
@@ -598,6 +645,25 @@ do {
         } else {
             guard let project = arguments.first else { fail("agents needs a project", code: 64) }
             try agents(project, json: json)
+        }
+    case "remove":
+        let (keep, trash, force) = (takeFlag("--keep-files"), takeFlag("--trash"), takeFlag("--force"))
+        guard keep != trash, arguments.count == 1 else { fail("remove needs a project and --keep-files or --trash", code: 64) }
+        try remove(arguments[0], files: trash ? .trash : .keep, force: force)
+    case "ignored":
+        if let path = takeOption("--remove") {
+            try store.unignorePath(path)
+            print("No longer ignoring \(path)")
+        } else {
+            try ignored(json: takeFlag("--json"))
+        }
+    case "locations":
+        let json = takeFlag("--json")
+        let name = takeOption("--name")
+        if let action = arguments.first {
+            try changeLocations(action, Array(arguments.dropFirst()), name: name)
+        } else {
+            try locations(json: json)
         }
     case "derived-data":
         let json = takeFlag("--json")

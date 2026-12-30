@@ -55,6 +55,8 @@ final class AppDataStore {
     /// The board's columns, left to right (shared by every project).
     private(set) var columns: [BoardColumn] = []
     private var agentEntryCountsByWrapper: [Int64: Int] = [:]
+    /// Clones that scans skip.
+    private(set) var ignoredPaths: [IgnoredPath] = []
     /// Notes that apply to all projects, by title.
     private(set) var sharedNotes: [SharedNote] = []
 
@@ -138,6 +140,8 @@ final class AppDataStore {
         columns = snapshot.columns
         agentEntryCountsByWrapper = snapshot.agentEntryCounts
         sharedNotes = snapshot.sharedNotes
+        let ignoredChanged = ignoredPaths != snapshot.ignoredPaths
+        ignoredPaths = snapshot.ignoredPaths
         lastDataVersion = snapshot.dataVersion
         revision += 1
 
@@ -148,7 +152,7 @@ final class AppDataStore {
             updateWatchedFolders()
         }
         // The first snapshot brings the locations, so the first scan starts here.
-        if !wasLoaded || pathsChanged || hasNewExternalRepositories() {
+        if !wasLoaded || pathsChanged || ignoredChanged || hasNewExternalRepositories() {
             Task { await refreshRepositories() }
         }
     }
@@ -282,7 +286,7 @@ final class AppDataStore {
         let generation = scanGeneration
         isScanning = true
 
-        let scanned = await GitRepoHandler.getGitRepositories(from: paths)
+        let scanned = await GitRepoHandler.getGitRepositories(from: paths, skipping: Set(ignoredPaths.map(\.path)))
 
         // A newer scan (e.g. after adding another path) supersedes this one.
         guard generation == scanGeneration else { return }
@@ -316,6 +320,8 @@ final class AppDataStore {
     var branchCleanup: BranchCleanupRequest?
     /// Shows the "Sort by Language" sheet.
     var languageSort: LanguageSortRequest?
+    /// Shows the "Remove Project" sheet.
+    var projectRemoval: RemoveProjectRequest?
     /// Shows the DerivedData sheet.
     var showsDerivedData = false
 
@@ -702,5 +708,62 @@ extension AppDataStore {
             errorMessage = error.userMessage
         }
         reload()
+    }
+}
+
+// MARK: - Removing projects, moving locations
+
+extension AppDataStore {
+    /// Removes the project whatever it contains; the caller has asked before.
+    func removeProject(_ id: Int64, files: ProjectFiles) async throws {
+        let store = store
+        let path = wrapper(id: id)?.localPath
+        try await withPausedScans {
+            _ = try await Task.detached { try store.removeProject(id: id, files: files, force: true) }.value
+            // The scan that follows skips the clone already.
+            ignoredPaths = try store.ignoredPaths()
+        }
+        if openedProjectID == id { closeProject() }
+        if let path { insights[path] = nil }
+    }
+
+    func unignore(_ ignored: IgnoredPath) {
+        // reload() notices the shorter list and rescans.
+        perform { try store.unignorePath(ignored.path) }
+    }
+
+    /// Projects whose folder no longer exists.
+    func missingProjects() -> [RepositoryWrapper] {
+        wrappers.filter(\.isMissing).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// Asks for a folder and moves the location with everything in it there.
+    func chooseDestinationAndMove(_ searchPath: SearchPathModel) {
+        let panel = NSOpenPanel()
+        panel.title = String(localized: "Move \(searchPath.displayName)")
+        panel.message = String(localized: "Choose the folder to move the location into. All repositories in it move along.")
+        panel.prompt = String(localized: "Move Here")
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.directoryURL = URL(fileURLWithPath: searchPath.path).deletingLastPathComponent()
+        guard panel.runModal() == .OK, let folder = panel.url?.path else { return }
+        let store = store
+        Task {
+            do {
+                _ = try await withPausedScans {
+                    let result = try await Task.detached {
+                        try store.moveLocation(id: try store.findLocation(searchPath.path).id, into: folder)
+                    }.value
+                    // The scan that follows looks at the new place.
+                    searchPaths = try store.searchPaths().map { SearchPathModel(path: $0.path) }
+                    updateWatchedFolders()
+                    return result
+                }
+                errorMessage = nil
+            } catch {
+                errorMessage = String(localized: "Moving \(searchPath.displayName) failed: \(error.userMessage)")
+            }
+        }
     }
 }

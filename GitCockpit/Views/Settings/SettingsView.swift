@@ -17,6 +17,9 @@ struct SettingsView: View {
             SearchPathsView()
                 .tabItem { Label("Locations", systemImage: "folder") }
 
+            ProjectListsSettingsView()
+                .tabItem { Label("Projects", systemImage: "shippingbox") }
+
             TagConfigView()
                 .tabItem { Label("Tags", systemImage: "tag") }
 
