@@ -55,6 +55,8 @@ final class AppDataStore {
     /// The board's columns, left to right (shared by every project).
     private(set) var columns: [BoardColumn] = []
     private var agentEntryCountsByWrapper: [Int64: Int] = [:]
+    /// Notes that apply to all projects, by title.
+    private(set) var sharedNotes: [SharedNote] = []
 
     @ObservationIgnored let store: CockpitStore
     @ObservationIgnored let issues: IssueSyncService
@@ -135,6 +137,7 @@ final class AppDataStore {
         cardCountsByWrapper = snapshot.cardCounts
         columns = snapshot.columns
         agentEntryCountsByWrapper = snapshot.agentEntryCounts
+        sharedNotes = snapshot.sharedNotes
         lastDataVersion = snapshot.dataVersion
         revision += 1
 
@@ -656,5 +659,44 @@ extension AppDataStore {
     /// The column cards with `status` are in; nil only for a status no column has (never by the schema).
     func column(_ status: CardStatus) -> BoardColumn? {
         columns.first { $0.key == status }
+    }
+}
+
+// MARK: - Shared notes
+
+extension AppDataStore {
+    func addSharedNote(title: String) -> SharedNote? {
+        do {
+            let note = try store.addSharedNote(title: title)
+            // Shown at once, so it can be selected before the reload is through.
+            sharedNotes.append(note)
+            reload()
+            return note
+        } catch {
+            errorMessage = error.userMessage
+            return nil
+        }
+    }
+
+    /// - Returns: Whether the note was saved.
+    func updateSharedNote(_ note: SharedNote, title: String, content: String) -> Bool {
+        do {
+            try store.updateSharedNote(id: note.id, title: title, content: content)
+            reload()
+            return true
+        } catch {
+            errorMessage = error.userMessage
+            return false
+        }
+    }
+
+    func deleteSharedNote(_ note: SharedNote) {
+        do {
+            try store.deleteSharedNote(id: note.id)
+            sharedNotes.removeAll { $0.id == note.id }
+        } catch {
+            errorMessage = error.userMessage
+        }
+        reload()
     }
 }

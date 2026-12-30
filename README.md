@@ -29,6 +29,7 @@ coding agents such as Claude Code can pick up cards and leave their handoffs on 
 - **GitHub issues:** load open issues as cards, or turn cards into issues. Moving a card to "Done"
   closes its issue, moving it out reopens it.
 - **Agents column:** handoffs, plans, status and reports that agents store through the MCP server.
+- **Shared notes:** what applies to every project, e.g. test devices, services or conventions, in one place.
 - **Graph:** the open work as a network in 3D: projects, open cards and tags, joined by mentions,
   package dependencies and links between cards. For all projects, or for one and its surroundings.
 - **Insights:** languages, lines of code, growth, largest files, hotspots (large files that change often), contributors and TODOs of a clone.

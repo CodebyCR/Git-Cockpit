@@ -79,6 +79,14 @@ scan.
 Every database has a built-in favorites tag (it can be renamed, not deleted). `set_favorite` adds or
 removes a project, and `list_projects` with `favorites_only` lists them.
 
+## Shared notes
+
+`get_project` also returns `shared_notes`: titles of notes that apply to every project, such as test devices,
+simulators, VMs, shared containers, CI limits and conventions. Read the relevant ones with `read_shared_note`
+before you ask the user about their setup. When you learn a fact of that kind, put it there with
+`write_shared_note` (read the note first; `content` replaces the text). Never store passwords or tokens, only
+where they are kept.
+
 ## Tags
 
 Write `#word` in a card's title or body to tag the card; its project then shows the tag too. The tag is

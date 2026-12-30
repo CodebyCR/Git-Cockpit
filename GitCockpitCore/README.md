@@ -31,6 +31,7 @@ gitcockpit sort-by-language <root>                # plan for one folder per lang
 gitcockpit auto-tags                              # update the automatic tags (Latest, Stale, …)
 gitcockpit agents <project>                       # the agents column: handoffs, plans, status, reports
 gitcockpit agents show <id>                       # one entry with its content
+gitcockpit notes [show <id>]                      # notes shared by all projects
 gitcockpit favorite <project> [--off]             # add to / remove from the favorites
 gitcockpit stats [path|project] [--history]       # languages, lines of code, TODOs (Project-Info), --json for all data
 gitcockpit search coffee                          # projects, cards and notes
@@ -121,6 +122,10 @@ Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json
 | `list_agent_entries` | The agents column of a project, optionally filtered by kind or card |
 | `read_agent_entry` | One entry with its full content |
 | `delete_agent_entry` | Remove an entry |
+| `list_shared_notes` | The notes that apply to all projects (titles, `include_content` for the text) |
+| `read_shared_note` | One shared note with its content |
+| `write_shared_note` | Create a shared note or change one (`note_id`) |
+| `delete_shared_note` | Delete a shared note |
 | `list_tags` | All tags with color and how many projects and cards carry them |
 | `create_tag` | Create a tag (`color` as `#RRGGBB`, otherwise one no other tag uses) |
 | `tag_project` / `untag_project` | Add tags to a project or take them off, without touching its other tags |

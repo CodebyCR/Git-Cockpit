@@ -195,6 +195,16 @@ enum Schema {
             UNION
             SELECT card.repository_id, card_tag.tag_id
             FROM card_tag JOIN card ON card.id = card_tag.card_id;
+        """,
+        // v7: notes that apply to all projects.
+        """
+        CREATE TABLE shared_note (
+            id          INTEGER PRIMARY KEY,
+            title       TEXT NOT NULL,
+            content     TEXT NOT NULL DEFAULT '',
+            created_at  REAL NOT NULL,
+            updated_at  REAL NOT NULL
+        );
         """
     ]
 

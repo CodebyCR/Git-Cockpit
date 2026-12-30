@@ -56,6 +56,8 @@ COMMANDS
                                       which one to keep and which can be removed safely
   agents <project> [--json]           The agents column: handoffs, plans, status, reports
   agents show <id>                    One agent entry with its content
+  notes [--json]                      The notes shared by all projects
+  notes show <id>                     One shared note with its content
   favorite <project> [--off]          Add a project to the favorites (or remove it)
   search <query> [--json]             Search projects, tags, cards and notes (#tag: tags only)
   graph [<project>] [--depth <n>] [--all] [--json]
@@ -418,10 +420,29 @@ do {
             print("  #\(card.id) [\(column)] \(card.title)  — \(names[card.repositoryID] ?? "?")")
         }
     }
+    if !results.sharedNotes.isEmpty {
+        print("Shared notes")
+        results.sharedNotes.forEach { print("  #\($0.id) \($0.title)") }
+    }
     if !results.notes.isEmpty {
         print("Notes")
         results.notes.forEach { print("  \($0.name)") }
     }
+}
+
+// MARK: - Shared notes
+
+@MainActor func sharedNotes(json: Bool) throws {
+    let notes = try store.sharedNotes()
+    if json { return try printJSON(notes) }
+    guard !notes.isEmpty else { return print("No shared notes.") }
+    notes.forEach { print("  #\($0.id)  \($0.title)  (\(relative($0.updatedAt)))") }
+}
+
+@MainActor func showSharedNote(_ reference: String) throws {
+    guard let id = Int64(reference) else { fail("'\(reference)' is not a note id", code: 64) }
+    let note = try store.sharedNote(id: id)
+    print("# \(note.title)\n\n\(note.content)")
 }
 
 // MARK: - Stats
@@ -524,6 +545,14 @@ do {
         } else {
             guard let project = arguments.first else { fail("agents needs a project", code: 64) }
             try agents(project, json: json)
+        }
+    case "notes":
+        let json = takeFlag("--json")
+        if arguments.first == "show" {
+            guard arguments.count == 2 else { fail("notes show needs a note id", code: 64) }
+            try showSharedNote(arguments[1])
+        } else {
+            try sharedNotes(json: json)
         }
     case "favorite", "fav":
         let off = takeFlag("--off")

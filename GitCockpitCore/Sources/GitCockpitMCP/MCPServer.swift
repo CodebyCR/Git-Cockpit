@@ -15,7 +15,7 @@ public final class MCPServer: Sendable {
     public static let serverName = "gitcockpit"
     public static let serverVersion = "0.3.0"
 
-    private let store: CockpitStore
+    let store: CockpitStore
     private let issues: IssueSyncService
     private let encoder = CockpitJSON.makeEncoder()
 
@@ -92,6 +92,10 @@ public final class MCPServer: Sendable {
     and untag_project change a project's own tags; list_tags shows which exist, so reuse one before \
     inventing another.
 
+    Shared notes apply to every project (test devices, shared services, CI limits, conventions). get_project \
+    lists their titles; read the ones that matter with read_shared_note, and record facts of that kind with \
+    write_shared_note instead of repeating them per project. Never store credentials.
+
     The prompts start_work, handoff and clean_up_duplicates describe these workflows step by step.
     """
 
@@ -131,7 +135,7 @@ public final class MCPServer: Sendable {
         }
     }
 
-    private static var projectProperty: [String: Any] { [
+    static var projectProperty: [String: Any] { [
         "type": "string",
         "description": "Project id, GitHub 'owner/repo', local path or project name."
     ] }
@@ -177,7 +181,8 @@ public final class MCPServer: Sendable {
                 agentEntries: try store.agentEntries(repositoryID: project.id, limit: 20),
                 latestHandoff: try store.latestHandoff(repositoryID: project.id),
                 favorite: try isFavorite(project.id),
-                tags: try projectTags(project.id)
+                tags: try projectTags(project.id),
+                sharedNotes: try store.sharedNotes()
             ))
 
         case "add_card":
@@ -241,6 +246,7 @@ public final class MCPServer: Sendable {
                 projects: results.projects.map { ProjectSummary($0, counts: counts[$0.id] ?? [:]) },
                 cards: results.cards,
                 notes: results.notes.map { NoteMatch(projectID: $0.id, project: $0.name, notes: $0.notes) },
+                sharedNotes: results.sharedNotes.map(SharedNoteSummary.init),
                 tags: results.tags.map(\.name)
             ))
 
@@ -337,6 +343,9 @@ public final class MCPServer: Sendable {
         case "list_tags", "create_tag", "tag_project", "untag_project":
             return try runTagTool(name, arguments)
 
+        case "list_shared_notes", "read_shared_note", "write_shared_note", "delete_shared_note":
+            return try runSharedNoteTool(name, arguments)
+
         case "set_favorite":
             let project = try store.findRepository(try arguments.requiredString("project"))
             let favorite = arguments.bool("favorite") ?? true
@@ -426,7 +435,7 @@ public final class MCPServer: Sendable {
 
     // MARK: - Helpers
 
-    private func encode<T: Encodable>(_ value: T) throws -> String {
+    func encode<T: Encodable>(_ value: T) throws -> String {
         String(decoding: try encoder.encode(value), as: UTF8.self)
     }
 
@@ -571,10 +580,12 @@ struct ProjectBoard: Encodable {
     let agents: [AgentEntrySummary]
     /// Full text of the newest handoff: where the last session left off.
     let latestHandoff: AgentEntry?
+    /// Titles of the notes that apply to every project (use read_shared_note).
+    let sharedNotes: [SharedNoteSummary]
 
     init(
         _ project: RepositoryWrapper, columns: [BoardColumn], cards: [Card], agentEntries: [AgentEntry],
-        latestHandoff: AgentEntry?, favorite: Bool, tags: [ProjectTag]
+        latestHandoff: AgentEntry?, favorite: Bool, tags: [ProjectTag], sharedNotes: [SharedNote]
     ) {
         let grouped = Dictionary(grouping: cards, by: \.status)
         self.project = ProjectSummary(project, counts: grouped.mapValues(\.count), favorite: favorite)
@@ -583,6 +594,7 @@ struct ProjectBoard: Encodable {
         self.columns = columns.map { ColumnCards(key: $0.key, title: $0.title, cards: grouped[$0.key] ?? []) }
         agents = agentEntries.map(AgentEntrySummary.init)
         self.latestHandoff = latestHandoff
+        self.sharedNotes = sharedNotes.map(SharedNoteSummary.init)
     }
 }
 
@@ -615,6 +627,7 @@ struct SearchOutput: Encodable {
     let projects: [ProjectSummary]
     let cards: [Card]
     let notes: [NoteMatch]
+    let sharedNotes: [SharedNoteSummary]
     /// Matching tag names; projects carrying them are included in `projects`.
     let tags: [String]
 }
@@ -658,7 +671,7 @@ extension MCPServer {
             title: "Get project board",
             description: """
                 Returns a project's notes, all kanban cards grouped by column, the agents column (entries without \
-                content) and the full latest handoff. Call this first when you start working on a project.
+                content), the full latest handoff and the titles of the notes shared by all projects. Call this first when you start working on a project.
                 """,
             properties: ["project": projectProperty],
             required: ["project"],
@@ -743,7 +756,7 @@ extension MCPServer {
             name: "search",
             title: "Search",
             description: """
-                Searches project names, paths, GitHub names, tags, card titles and bodies, and project notes. \
+                Searches project names, paths, GitHub names, tags, card titles and bodies, project notes and shared notes. \
                 Start the query with '#' to search tags only (e.g. '#swift'): the projects and cards that carry them.
                 """,
             properties: ["query": ["type": "string"]],
@@ -1070,7 +1083,7 @@ extension MCPServer {
             ],
             required: ["project"]
         )
-    ] }
+    ] + sharedNoteTools }
 
     private static var columnProperty: [String: Any] { [
         "type": "string",

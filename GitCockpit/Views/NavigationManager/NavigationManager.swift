@@ -10,6 +10,7 @@ import SwiftUI
 enum SidebarSelection: Hashable {
     case allRepositories
     case graph
+    case sharedNotes
     case gitHub
     case searchPath(String)
     case tag(Int64)
@@ -88,6 +89,11 @@ struct NavigationManagerView: View {
 
                 Label("Graph", systemImage: "point.3.connected.trianglepath.dotted")
                     .tag(SidebarSelection.graph)
+
+                Label("Shared Notes", systemImage: "note.text")
+                    .badge(dataStore.sharedNotes.count)
+                    .tag(SidebarSelection.sharedNotes)
+                    .help("Notes that apply to all projects")
 
                 // The built-in favorites tag, always at hand; it is left out of the tag list below.
                 if let favorite = dataStore.favoriteTag {
@@ -179,6 +185,8 @@ struct NavigationManagerView: View {
                 .id(id)
         case .graph:
             GraphPage()
+        case .sharedNotes:
+            SharedNotesView()
         case .gitHub:
             GitHubAccountView()
         }

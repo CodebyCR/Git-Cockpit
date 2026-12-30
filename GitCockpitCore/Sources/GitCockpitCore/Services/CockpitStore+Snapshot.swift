@@ -23,6 +23,8 @@ public struct CockpitSnapshot: Sendable {
     public let cardCounts: [Int64: [CardStatus: Int]]
     /// Number of agent entries (handoffs, plans, …) per project id.
     public let agentEntryCounts: [Int64: Int]
+    /// Notes that apply to all projects, by title.
+    public let sharedNotes: [SharedNote]
     /// `PRAGMA data_version` at the time of the read, to spot later commits of other processes.
     public let dataVersion: Int64
 }
@@ -57,6 +59,7 @@ extension CockpitStore {
                 columns: try columns(),
                 cardCounts: try cardCounts(),
                 agentEntryCounts: try agentEntryCounts(),
+                sharedNotes: try sharedNotes(),
                 dataVersion: dataVersion()
             )
         }

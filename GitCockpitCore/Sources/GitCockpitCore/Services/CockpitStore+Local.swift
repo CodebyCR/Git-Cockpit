@@ -93,10 +93,12 @@ public struct SearchResults: Sendable {
     public var cards: [Card] = []
     /// Projects whose notes contain the query.
     public var notes: [RepositoryWrapper] = []
+    /// Notes for all projects whose title or text contains the query.
+    public var sharedNotes: [SharedNote] = []
     /// Tags whose name contains the query; their projects are part of `projects`.
     public var tags: [Tag] = []
 
-    public var isEmpty: Bool { projects.isEmpty && cards.isEmpty && notes.isEmpty && tags.isEmpty }
+    public var isEmpty: Bool { projects.isEmpty && cards.isEmpty && notes.isEmpty && sharedNotes.isEmpty && tags.isEmpty }
 
     public init() {}
 }
@@ -162,6 +164,10 @@ extension CockpitStore {
             SELECT * FROM repository_wrapper WHERE \(matches("notes"))
             ORDER BY name COLLATE NOCASE LIMIT ?2;
             """, [pattern, limit]).map(Self.repository)
+        results.sharedNotes = try database.query("""
+            SELECT * FROM shared_note WHERE \(matches("title")) OR \(matches("content"))
+            ORDER BY title COLLATE NOCASE LIMIT ?2;
+            """, [pattern, limit]).map(Self.sharedNote)
         return results
     }
 }
