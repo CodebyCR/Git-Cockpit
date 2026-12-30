@@ -24,6 +24,8 @@ struct LanguageSortSheet: View {
     @State private var selected: Set<String> = []
     @State private var isWorking = false
     @State private var hasLoaded = false
+    /// Moves done so far and in total while a sort runs.
+    @State private var progress: (done: Int, total: Int)?
 
     init(request: LanguageSortRequest) {
         self.request = request
@@ -87,7 +89,7 @@ struct LanguageSortSheet: View {
                     }
                 }
             }
-            .overlay { if isWorking { ProgressView().controlSize(.large) } }
+            .overlay { if isWorking && progress == nil { ProgressView().controlSize(.large) } }
         }
     }
 
@@ -119,6 +121,15 @@ struct LanguageSortSheet: View {
                 Button(selected.count == movable.count ? "Select None" : "Select All") {
                     selected = selected.count == movable.count ? [] : Set(movable.map(\.path))
                 }
+            }
+            if let progress {
+                ProgressView(value: Double(progress.done), total: Double(progress.total)) {
+                    Text("\(progress.done) of \(progress.total) moved")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+                .frame(maxWidth: 240)
             }
             Spacer()
             Button("Close") { dismiss() }
@@ -211,20 +222,16 @@ struct LanguageSortSheet: View {
 
     private func apply() async {
         isWorking = true
-        defer { isWorking = false }
-        let store = dataStore.store
-        let current = plan
-        let chosen = selected
-        let target = root
+        progress = (0, selected.count)
+        defer { isWorking = false; progress = nil }
         do {
-            plan = try await Task.detached {
-                try store.applyLanguageSort(current, root: target, only: chosen)
-            }.value
+            plan = try await dataStore.applyLanguageSort(plan, root: root, only: selected) { move in
+                progress?.done += 1
+                if let index = plan.firstIndex(where: { $0.id == move.id }) { plan[index] = move }
+            }
             selected = []
         } catch {
             dataStore.errorMessage = error.userMessage
         }
-        dataStore.reload()
-        await dataStore.refreshRepositories()
     }
 }

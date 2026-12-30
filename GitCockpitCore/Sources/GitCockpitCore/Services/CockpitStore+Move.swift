@@ -72,6 +72,7 @@ extension CockpitStore {
         let name = URL(fileURLWithPath: destination).lastPathComponent
         let repository: RepositoryWrapper
         if let existing = try self.repository(localPath: source) {
+            try vacate(destination, for: existing)
             let githubFullName = GitRemote.originURL(ofRepositoryAt: destination).flatMap(GitRemote.gitHubFullName)
                 ?? existing.githubFullName
             try database.run(
@@ -95,6 +96,23 @@ extension CockpitStore {
         let added = covered ? nil : try addSearchPath(destination).path
 
         return MoveRepositoryResult(oldPath: source, newPath: destination, addedSearchPath: added, repository: repository)
+    }
+
+    /// Frees `path` (unique per project) for `project`. Another project can have it although nothing was
+    /// there on disk: a clone deleted long ago whose tags or cards were kept, or a scan in another
+    /// process that registered the moved folder before this move reached the database.
+    private func vacate(_ path: String, for project: RepositoryWrapper) throws {
+        guard let occupant = try repository(localPath: path), occupant.id != project.id else { return }
+        if let mine = project.githubFullName, let theirs = occupant.githubFullName,
+           mine.caseInsensitiveCompare(theirs) != .orderedSame {
+            // A different repository: it keeps its board, as a project without a local clone.
+            try database.run(
+                "UPDATE repository_wrapper SET local_path = NULL, updated_at = ? WHERE id = ?;",
+                [Date.now, occupant.id]
+            )
+        } else {
+            try merge(occupant, into: project)
+        }
     }
 
     /// A new folder name for a clone: nil keeps the current one, otherwise it must be a single path component.

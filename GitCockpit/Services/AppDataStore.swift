@@ -233,7 +233,44 @@ final class AppDataStore {
 
     // MARK: Local repositories
 
+    /// Moves in progress. A scan in between would find a moved folder before its project has the new
+    /// path, and every scan of a large location costs seconds.
+    @ObservationIgnored private var pausedScans = 0
+
+    /// Runs `moves` without scans in between, then reloads and scans once.
+    private func withPausedScans<Result: Sendable>(_ moves: () async throws -> Result) async throws -> Result {
+        pausedScans += 1
+        // Drops the result of a scan that is already running.
+        scanGeneration += 1
+        let result: Swift.Result<Result, any Error>
+        do {
+            result = .success(try await moves())
+        } catch {
+            result = .failure(error)
+        }
+        pausedScans -= 1
+        reload()
+        await refreshRepositories()
+        return try result.get()
+    }
+
+    /// Moves the entries of `plan` at `paths` into their language folders, off the main actor.
+    func applyLanguageSort(
+        _ plan: [LanguageMove], root: String, only paths: Set<String>,
+        onProgress: @escaping @MainActor (LanguageMove) -> Void
+    ) async throws -> [LanguageMove] {
+        let store = store
+        return try await withPausedScans {
+            try await Task.detached {
+                try store.applyLanguageSort(plan, root: root, only: paths) { move in
+                    Task { @MainActor in onProgress(move) }
+                }
+            }.value
+        }
+    }
+
     func refreshRepositories() async {
+        guard pausedScans == 0 else { return }
         let paths = searchPaths
         scanGeneration += 1
         let generation = scanGeneration
@@ -287,17 +324,16 @@ final class AppDataStore {
 
         let store = store
         do {
-            let result = try await Task.detached {
-                try store.moveLocalRepository(at: path, into: folder)
-            }.value
+            let result = try await withPausedScans {
+                try await Task.detached {
+                    try store.moveLocalRepository(at: path, into: folder)
+                }.value
+            }
             insights[result.newPath] = insights.removeValue(forKey: path)
             errorMessage = nil
         } catch {
             errorMessage = String(localized: "Moving \(repository.displayName) failed: \(error.userMessage)")
         }
-        // Picks up a new location and rescans; the watcher would notice too, but later.
-        reload()
-        await refreshRepositories()
     }
 
     /// Asks for a destination folder and moves the repository there.

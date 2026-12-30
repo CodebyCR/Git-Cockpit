@@ -2,7 +2,7 @@ import Foundation
 
 extension CockpitStore {
     /// Deletes projects of local clones that the latest scan no longer found,
-    /// as long as nothing was stored for them (no notes, cards or tags).
+    /// as long as nothing was stored for them (no notes, cards, agent entries or tags).
     /// Projects with content are kept so nothing the user wrote gets lost.
     /// - Returns: The number of deleted projects.
     @discardableResult
@@ -13,6 +13,7 @@ extension CockpitStore {
                 WHERE w.local_path IS NOT NULL
                   AND trim(w.notes) = ''
                   AND NOT EXISTS (SELECT 1 FROM card c WHERE c.repository_id = w.id)
+                  AND NOT EXISTS (SELECT 1 FROM agent_entry a WHERE a.repository_id = w.id)
                   AND NOT EXISTS (SELECT 1 FROM repository_tag t WHERE t.repository_id = w.id);
                 """)
             var deleted = 0
