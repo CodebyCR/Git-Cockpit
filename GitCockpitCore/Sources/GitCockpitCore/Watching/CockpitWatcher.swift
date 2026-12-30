@@ -7,7 +7,7 @@
 //
 
 import Foundation
-import Swift_Hotfolder
+import Hotfolder
 
 public actor CockpitWatcher {
     public enum Event: Sendable, Equatable {
@@ -42,14 +42,18 @@ public actor CockpitWatcher {
         let watcher = HotfolderWatcher.shared
         if !isConfigured {
             // Folders are never created by the watcher; hidden entries are filtered here (`.git` matters).
-            if let config = try WatcherConfig(
+            // No debouncing: it turns "deleted, then created" into `modified`, which is ignored for `.git`,
+            // so a clone replaced by another one would be missed. Bursts are handled by the consumer: it
+            // waits 1 s before a rescan and reloads only when `data_version` changed.
+            let config = try WatcherConfig(
                 createNonExistingFolders: false,
                 watchInterval: 0.3,
                 maxHotfolderCount: 64,
-                enumerationOptions: []
-            ) {
-                try? await watcher.setup(config)
-            }
+                enumerationOptions: [],
+                debounceInterval: 0
+            )
+            // Fails only while the shared watcher already runs (with this configuration).
+            try? await watcher.setup(config)
             isConfigured = true
         }
 

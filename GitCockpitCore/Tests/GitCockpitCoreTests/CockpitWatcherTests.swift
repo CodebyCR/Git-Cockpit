@@ -1,5 +1,5 @@
 import Foundation
-import Swift_Hotfolder
+import Hotfolder
 import Testing
 @testable import GitCockpitCore
 
@@ -19,6 +19,21 @@ struct CockpitWatcherTests {
         #expect(event(.deleted(URL(fileURLWithPath: "/Code/old-repo/.git"))) == .repositories)
         #expect(event(.modified(URL(fileURLWithPath: "/Code/repo/.git"))) == nil)
         #expect(event(.created(URL(fileURLWithPath: "/Code/repo/Sources/main.swift"))) == nil)
+    }
+
+    @Test("A replaced database file or .git folder (deleted, then created) is reported")
+    func replacedItems() {
+        func events(_ path: String) -> [CockpitWatcher.Event?] {
+            let url = URL(fileURLWithPath: path)
+            return [Change.deleted(url), .created(url)].map {
+                CockpitWatcher.event(for: $0, databaseFolder: "/Support", databaseName: "cockpit.sqlite")
+            }
+        }
+
+        #expect(events("/Support/cockpit.sqlite") == [.database, .database])
+        #expect(events("/Code/repo/.git") == [.repositories, .repositories])
+        // Git replaces files inside .git all the time (index, HEAD, refs).
+        #expect(events("/Code/repo/.git/index") == [nil, nil])
     }
 
     @Test(".git folders in dependency checkouts and hidden folders don't trigger a rescan")

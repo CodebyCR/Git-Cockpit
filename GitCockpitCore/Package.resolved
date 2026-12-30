@@ -1,5 +1,5 @@
 {
-  "originHash" : "fbe0631d98fef2ea6d3202dd30e0c1b7880fe8daff741f7882bcf31445541b0f",
+  "originHash" : "2e54a2a65a23e92f5fd09a7f05b42e0ad0ca5857aae14eeba20edb9880cb03aa",
   "pins" : [
     {
       "identity" : "project-info",
@@ -69,8 +69,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/CodebyCR/Swift-Hotfolder.git",
       "state" : {
-        "revision" : "1547dbd22549b3c0b563d1a0cc2a3d9548a96158",
-        "version" : "2.0.0"
+        "revision" : "ca4e8aa864b9835a637797b5a41adffc4b899412",
+        "version" : "2.1.0"
       }
     },
     {
