@@ -488,8 +488,10 @@ struct FlowLayout: Layout {
     private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
         var rows: [Row] = [Row()]
         for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
-            if rows[rows.count - 1].width + size.width > width, !rows[rows.count - 1].items.isEmpty {
+            var size = subviews[index].sizeThatFits(.unspecified)
+            // An item wider than a whole row is cut off instead of running out of the container.
+            if size.width > width { size = subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+            if rows[rows.count - 1].width + spacing + size.width > width, !rows[rows.count - 1].items.isEmpty {
                 let previous = rows[rows.count - 1]
                 rows.append(Row(top: previous.top + previous.height + spacing))
             }

@@ -6,6 +6,7 @@
 import Foundation
 @testable import Git_Cockpit
 import GitCockpitCore
+import SwiftUI
 import Testing
 
 /// The state behind the UI, on an in-memory database.
@@ -80,5 +81,37 @@ struct AppDataStoreSuite {
 
         data.toggleFavorite(model)
         try await wait { !data.isFavorite(model) }
+    }
+}
+
+/// Tags have to stay inside the card or column they are shown in.
+@Suite("Tag layout")
+@MainActor
+struct TagLayoutSuite {
+    private let data: AppDataStore
+    private let tags = ["Package", "Mechanical Sympathy", "Performance", "Week's Favorite"].enumerated().map {
+        TagModel(id: Int64($0.offset + 1), name: $0.element, red: 0.5, green: 0.4, blue: 0.9)
+    }
+
+    init() throws {
+        data = AppDataStore(store: try CockpitStore.inMemory())
+    }
+
+    private func size(of view: some View, width: CGFloat) -> CGSize {
+        NSHostingController(rootView: view.environment(data)).sizeThatFits(in: CGSize(width: width, height: 1000))
+    }
+
+    @Test("The tag row of a card never gets wider than the card", arguments: [60, 150, 232, 260, 400] as [CGFloat])
+    func stripFits(width: CGFloat) {
+        #expect(size(of: TagStrip(tags: tags), width: width).width <= width)
+    }
+
+    @Test("The tags in the inspector wrap together with the edit button")
+    func inspectorWraps() {
+        let view = MultiTagView(tags: tags, assigned: .constant(tags))
+        let wide = size(of: view, width: 800)
+        let narrow = size(of: view, width: 300)
+        #expect(narrow.width <= 300)
+        #expect(narrow.height > wide.height)
     }
 }

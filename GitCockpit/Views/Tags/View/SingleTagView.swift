@@ -19,7 +19,8 @@ struct SingleTagView: View {
             .padding(.vertical, size == .small ? 2 : 3.5)
             .background(colors.fill, in: Capsule())
             .overlay(Capsule().strokeBorder(colors.rim, lineWidth: 1))
-            .fixedSize()
+            // Only a tag wider than its container is cut off.
+            .fixedSize(horizontal: false, vertical: true)
             .help(tag.name)
             .accessibilityLabel(Text("Tag \(tag.name)"))
     }

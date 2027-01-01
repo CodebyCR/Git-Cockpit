@@ -280,6 +280,7 @@ private struct RepositoryResultRow: View {
             Spacer(minLength: 8)
             if !tags.isEmpty {
                 TagStrip(tags: tags)
+                    .layoutPriority(1)
             }
             if let branch = group.primary.currentBranch {
                 InfoChip(text: branch, systemImage: "arrow.triangle.branch")
