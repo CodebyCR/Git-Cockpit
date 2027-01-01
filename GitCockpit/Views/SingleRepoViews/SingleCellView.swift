@@ -73,24 +73,37 @@ struct InfoChip: View {
     }
 }
 
-/// Compact row of tag chips, collapsing the overflow into "+n".
+/// Compact row of tag chips: as many as fit, at most `limit`, the rest collapsed into "+n".
 struct TagStrip: View {
     let tags: [TagModel]
     var limit = 3
 
     var body: some View {
+        let most = min(tags.count, limit)
+        if most > 1 {
+            ViewThatFits(in: .horizontal) {
+                ForEach((1...most).reversed(), id: \.self) { row(showing: $0) }
+            }
+        } else {
+            row(showing: most)
+        }
+    }
+
+    private func row(showing count: Int) -> some View {
         HStack(spacing: 4) {
-            ForEach(tags.prefix(limit)) { tag in
+            ForEach(tags.prefix(count)) { tag in
                 TagSearchButton(tag: tag, size: .small)
             }
-            if tags.count > limit {
-                Text("+\(tags.count - limit)")
+            if tags.count > count {
+                Text("+\(tags.count - count)")
+                    .lineLimit(1)
+                    .fixedSize()
                     .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                     .foregroundStyle(Color.primary.opacity(0.7))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(Color.primary.opacity(0.08), in: Capsule())
-                    .help(tags.dropFirst(limit).map(\.name).joined(separator: ", "))
+                    .help(tags.dropFirst(count).map(\.name).joined(separator: ", "))
             }
         }
     }
